@@ -1468,16 +1468,18 @@ function update(dt){
  if(!player.climbing){const a=playerBody.translation();player.pos.set(a.x,Math.max(0,a.y-.92),a.z);}
  syncPlayerCar(dt,0);
  playerAvatar.position.copy(player.pos);
- const running=playerMoveVelocity.lengthSq()>.035;
+ const actualSpeed=playerMoveVelocity.length(),running=actualSpeed>.12;
+ const locomotion=actualSpeed>3.2?'run':running?'walk':'idle';
+ const locomotionRate=running?actualSpeed/(locomotion==='run'?3.8:1.35):1;
  if(running&&!player.climbing){
   const targetYaw=Math.atan2(-playerMoveVelocity.x,-playerMoveVelocity.z);
   playerAvatar.rotation.y=dampAngle(playerAvatar.rotation.y,targetYaw,dt,13);
  }
  else if(player.climbing||player.punchTimer>0)playerAvatar.rotation.y=player.yaw;
  if(playerAvatar.userData.human){
-  playAction(playerAvatar,running?(fast?'run':'walk'):'idle',running?(fast?5.2/3.8:2.1/1.35):1);
+  playAction(playerAvatar,locomotion,locomotionRate);
   playerAvatar.userData.mixer.update(dt);
-  if(!playerAvatar.userData.active)proceduralHumanPose(playerAvatar,running?(fast?'run':'walk'):'idle',clock.elapsedTime*(fast?12:8));
+  if(!playerAvatar.userData.active)proceduralHumanPose(playerAvatar,locomotion,clock.elapsedTime*locomotionRate*5.5);
   const forward=new THREE.Vector3(0,0,-1).applyQuaternion(playerAvatar.quaternion);
   if(player.punchTimer>0){
    const [upper,fore,hand]=armBones(playerAvatar,'R'),reach=Math.sin((1-player.punchTimer/.4)*Math.PI);
@@ -1488,7 +1490,7 @@ function update(dt){
    aimBone(upper,fore,up);aimBone(fore,hand,up);
   }
  }else{
-  const limbs=playerAvatar.userData.limbs,phase=clock.elapsedTime*(fast?12:8);
+  const limbs=playerAvatar.userData.limbs,phase=clock.elapsedTime*locomotionRate*5.5;
   if(limbs){limbs.legs[0].rotation.x=running?Math.sin(phase)*.58:0;limbs.legs[1].rotation.x=running?-Math.sin(phase)*.58:0;
    limbs.arms[0].rotation.x=player.punchTimer>0?-1.65:(running?-Math.sin(phase)*.42:0);limbs.arms[1].rotation.x=running?Math.sin(phase)*.42:0;}
  }
