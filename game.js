@@ -830,9 +830,9 @@ function updatePolice(dt){
  if(respawnTimer>0){
   respawnTimer-=dt;
   if(respawnTimer<=0){
+   if(driving)exitVehicle();
    playerHealth=100;wantedLevel=0;wantedTimer=0;
    player.pos.set(0,0,52);playerBody.setTranslation({x:0,y:.92,z:52},true);
-   if(driving)exitVehicle();
    updatePlayerHUD();saveGameNow();
   }
  }
@@ -968,7 +968,8 @@ function drawMinimap(dt){
 function update(dt){
  saveTimer+=dt;if(saveTimer>=8){saveTimer=0;saveGameNow();}
  updateEnvironment(dt);updateTraffic(dt);
- if(driving){updateVehicle(dt);updateNPCs(dt);drawMinimap(dt);return;}
+ hudRefresh+=dt;if(hudRefresh>.2){hudRefresh=0;updatePlayerHUD();}
+ if(driving){updateVehicle(dt);updateNPCs(dt);updatePolice(dt);drawMinimap(dt);return;}
  const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
  const r=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));
  const move=new THREE.Vector3();
@@ -1007,7 +1008,7 @@ function update(dt){
  const camHits=cameraRaycaster.intersectObjects(buildingGroups.filter(b=>b.visible!==false),true);
  if(camHits.length&&camHits[0].distance<camLen)camera.position.copy(camTarget).addScaledVector(camDir,Math.max(1,camHits[0].distance-.4));
  camera.lookAt(camTarget);
- updateNPCs(dt);
+ updateNPCs(dt);updatePolice(dt);
  drawMinimap(dt);
  marker.rotation.y+=dt*.7;ring.material.emissiveIntensity=1+Math.sin(clock.elapsedTime*3)*.5;
  if(!nearbyNPC&&player.pos.distanceTo(marker.position)<6&&!missionDone)$('mission').innerHTML='<strong>INTERACTUAR</strong><br>Presioná E para revisar el punto.';
