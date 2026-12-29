@@ -18,8 +18,8 @@ let adaptivePixelRatio=Math.min(devicePixelRatio,isMobile?1.25:1.75);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xa8c0c8);
-scene.fog = new THREE.FogExp2(0xa8c0c8, 0.0038);
-const camera = new THREE.PerspectiveCamera(72, innerWidth/innerHeight, .1, 900);
+scene.fog = new THREE.FogExp2(0xa8c0c8, 0.00165);
+const camera = new THREE.PerspectiveCamera(66, innerWidth/innerHeight, .1, 1200);
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(adaptivePixelRatio);
@@ -84,6 +84,20 @@ const mats={
  yellow:new THREE.MeshStandardMaterial({color:0xe4ad38,roughness:.7}),
  red:new THREE.MeshStandardMaterial({color:0x9c4434,roughness:.8})
 };
+// Photogrammetry-derived CC0 PBR surfaces from ambientCG, bundled locally by CI.
+const pbrTextureLoader=new THREE.TextureLoader();
+function applyPBRSet(material,base,repeatU,repeatV){
+ const load=(suffix,configure)=>pbrTextureLoader.load(base+suffix,t=>{
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeatU,repeatV);t.anisotropy=maxAniso;configure?.(t);
+ });
+ load('_Color.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;material.map=t;material.needsUpdate=true;});
+ load('_NormalGL.jpg',t=>{material.normalMap=t;material.normalScale.set(.8,.8);material.needsUpdate=true;});
+ load('_Roughness.jpg',t=>{material.roughnessMap=t;material.roughness=1;material.needsUpdate=true;});
+}
+applyPBRSet(mats.asphalt,'./assets/textures/asphalt/Asphalt033_1K-JPG',9,2);
+applyPBRSet(mats.sidewalk,'./assets/textures/concrete/Concrete046_1K-JPG',5,5);
+applyPBRSet(mats.concrete,'./assets/textures/concrete/Concrete046_1K-JPG',3,3);
+
 scene.add(new THREE.HemisphereLight(0xdceeff,0x63503b,1.75));
 const sun=new THREE.DirectionalLight(0xffd6a0,3.2);
 sun.position.set(-95,125,70);sun.castShadow=true;
