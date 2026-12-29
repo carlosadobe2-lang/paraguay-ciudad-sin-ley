@@ -17,7 +17,7 @@ const $ = id => document.getElementById(id);
 const streetAssetLoader = new GLTFLoader();
 const isMobile = matchMedia('(max-width: 760px)').matches || matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 const quality = isMobile ? 'balanced' : 'high';
-const highTier=!isMobile&&(navigator.hardwareConcurrency||4)>=8&&(navigator.deviceMemory||8)>=8;
+const highTier=!isMobile&&(navigator.hardwareConcurrency||4)>=8&&(navigator.deviceMemory||4)>=8;
 let adaptivePixelRatio=Math.min(devicePixelRatio,isMobile?.75:1.0);
 
 const scene = new THREE.Scene();
@@ -1317,7 +1317,7 @@ function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);
  frames++;const now=performance.now();if(now-last>1000){
  const currentFps=Math.round(frames*1000/(now-last));$('fps').textContent=currentFps;
- const cap=Math.min(devicePixelRatio,isMobile?1.0:1.5);
+ const cap=Math.min(devicePixelRatio,isMobile?.9:1.25);
  if(currentFps<40)adaptivePixelRatio=Math.max(.65,adaptivePixelRatio-.15);
  else if(currentFps>58)adaptivePixelRatio=Math.min(cap,adaptivePixelRatio+.04);
  if(Math.abs(renderer.getPixelRatio()-adaptivePixelRatio)>.03){renderer.setPixelRatio(adaptivePixelRatio);renderer.setSize(innerWidth,innerHeight,false);}
