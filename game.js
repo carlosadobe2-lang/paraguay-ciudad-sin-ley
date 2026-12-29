@@ -1146,6 +1146,35 @@ function attachHuman(actor,gltf,height){
  playAction(actor,'idle');
  if(!actor.userData.animationBroken)mixer.update(.17);
 }
+function playPlayerAction(actor,name,speed=1,dt=1/60){
+ const u=actor.userData,actions=u.actions||{};
+ if(u.transitionNext)return;
+ const previous=u.playerAction||'idle_breathe';
+ let transition=null;
+ if(name==='crouch_idle'&&previous!=='crouch_idle')transition='crouch_in';
+ else if(previous==='crouch_idle'&&name!=='crouch_idle')transition='crouch_out';
+ else if((name==='walk'||name==='walk_fast')&&previous==='idle_breathe')transition='walk_start';
+ else if(name==='idle_breathe'&&(previous==='walk'||previous==='walk_fast'))transition='walk_stop';
+ else if(name==='run_fast'&&previous!=='run_fast')transition='run_start';
+ else if(previous==='run_fast'&&(name==='walk'||name==='walk_fast'))transition='run_stop';
+ const clip=transition&&actions[transition];
+ if(clip){
+  clip.reset().setLoop(THREE.LoopOnce,1);clip.clampWhenFinished=true;clip.fadeIn(.12).play();
+  if(u.active)u.active.fadeOut(.12);
+  u.active=clip;u.transitionAction=clip;u.transitionNext={name,speed};u.playerAction=name;
+  if(!u.transitionListener){
+   u.transitionListener=true;
+   u.mixer.addEventListener('finished',event=>{
+    if(event.action!==u.transitionAction||!u.transitionNext)return;
+    const next=u.transitionNext;u.transitionNext=null;u.transitionAction=null;
+    playAction(actor,next.name,next.speed,1/60);
+   });
+  }
+  return;
+ }
+ u.playerAction=name;
+ playAction(actor,name,speed,dt);
+}
 function playAction(actor,name,speed=1,dt=1/60){
  if(actor.userData.animationBroken)return;
  const actions=actor.userData.actions;
@@ -1746,7 +1775,8 @@ function update(dt){
  playerAvatar.position.copy(player.pos);
  const actualSpeed=playerMoveVelocity.length(),running=actualSpeed>.12;
  const locomotion=actualSpeed>3.0?'run':running?'walk':'idle';
- const locomotionRate=running?THREE.MathUtils.clamp(actualSpeed/(locomotion==='run'?3.25:1.15),.72,1.65):1;
+ const playerAction=player.crouching?'crouch_idle':actualSpeed>3.0?'run_fast':actualSpeed>1.35?'walk_fast':running?'walk':'idle_breathe';
+ const locomotionRate=running?THREE.MathUtils.clamp(actualSpeed/(playerAction==='run_fast'?5.15:playerAction==='walk_fast'?2.05:1.15),.78,1.28):1;
  if(running)locomotionPhase+=dt*locomotionRate*(locomotion==='run'?10.5:8.2);
  else locomotionPhase+=dt*1.4;
  if(player.aiming&&!player.climbing)playerAvatar.rotation.y=dampAngle(playerAvatar.rotation.y,player.yaw,dt,16);
@@ -1763,7 +1793,7 @@ function update(dt){
  playerAvatar.scale.y=THREE.MathUtils.damp(playerAvatar.scale.y,player.crouching ? .88 : 1,12,dt);
  playerAvatar.position.y=player.pos.y+(player.crouching?-.12:running?Math.abs(gait)*.025:Math.sin(clock.elapsedTime*1.5)*.006);
  if(playerAvatar.userData.human){
-  playAction(playerAvatar,locomotion,locomotionRate,dt);
+  playPlayerAction(playerAvatar,playerAction,locomotionRate,dt);
   playerAvatar.userData.mixer.update(dt);
   if(!playerAvatar.userData.active)proceduralHumanPose(playerAvatar,locomotion,locomotionPhase);
   const forward=new THREE.Vector3(0,0,-1).applyQuaternion(playerAvatar.quaternion);
