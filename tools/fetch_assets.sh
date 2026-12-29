@@ -67,5 +67,20 @@ git -C "$rb" checkout -q 0943055db6ec570bcef9f2c8b41c9e5467c808f9
 blender --background --factory-startup --python-exit-code 1 --python blender/build_characters.py -- "$rb" assets/characters
 python3 tools/inspect_glb.py assets/characters/*.glb
 cp "$rb/LICENSE.md" assets/characters/ROCKETBOX-LICENSE.md
+
+# Higher-detail CC0 people from Grab3D. Rigged GLBs include walk/run clips and
+# are directly importable/editable in Blender. Keep Rocketbox as fallback.
+download_cc0_character() {
+  local slug="$1" out="$2" url="https://grab3d.com/dl/$1-rigged/$1-rigged.glb"
+  if curl -fsSL --retry 3 "$url" -o "$out" && [ "$(head -c 4 "$out")" = glTF ]; then
+    python3 tools/inspect_glb.py "$out" && echo "CC0_CHARACTER_OK $slug"
+  else
+    echo "WARNING CC0 character unavailable: $slug; using MIT Rocketbox fallback"
+    rm -f "$out"
+  fi
+}
+download_cc0_character man-base-character assets/characters/cc0-male.glb
+download_cc0_character woman-base-character assets/characters/cc0-female.glb
+download_cc0_character man-in-t-shirt assets/characters/cc0-casual-male.glb
 python3 tools/build_asuncion_osm.py || echo 'WARNING GIS unavailable; procedural map fallback remains enabled'
 rm -rf "$work"
