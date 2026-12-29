@@ -404,8 +404,8 @@ async function spawnFauna(slug,height,placements){
  }
 }
 spawnFauna('golden-retriever-dog',.88,[[-32,-205,1.1],[42,-208,-1.8]]);
-spawnFauna('tabby-cat',.34,[[-86,18,.5],[74,61,2.4]]);
-spawnFauna('pigeon',.22,[[-8,-204,0],[2,-202,1.2],[9,-206,2.3],[18,-203,-.7],[28,-207,2.8],[35,-201,.4]]);
+spawnFauna('tabby-house-cat',.34,[[-86,18,.5],[74,61,2.4]]);
+spawnFauna('city-pigeon',.22,[[-8,-204,0],[2,-202,1.2],[9,-206,2.3],[18,-203,-.7],[28,-207,2.8],[35,-201,.4]]);
 
 // Costanera furniture: repeated meshes use instancing to keep draw calls low.
 const benchWood=new THREE.MeshStandardMaterial({color:0x79543a,roughness:.86});
@@ -414,7 +414,7 @@ function addInstancedBoxes(specs,material){
  if(!specs.length)return;
  const mesh=new THREE.InstancedMesh(boxGeo,material,specs.length),dummy=new THREE.Object3D();
  specs.forEach((p,i)=>{dummy.position.set(p[0],p[1],p[2]);dummy.rotation.y=p[6]||0;dummy.scale.set(p[3],p[4],p[5]);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
- mesh.castShadow=highTier;mesh.receiveShadow=true;world.add(mesh);return mesh;
+ mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.castShadow=highTier;mesh.receiveShadow=true;world.add(mesh);return mesh;
 }
 const benchSeats=[],benchBacks=[],benchLegs=[],binBodies=[],binLids=[];
 for(let x=-270;x<=270;x+=45){
@@ -1403,6 +1403,10 @@ function drawMinimap(dt){
 function update(dt){
  saveTimer+=dt;if(saveTimer>=8){saveTimer=0;saveGameNow();}
  updateEnvironment(dt);updateTraffic(dt);
+ for(const actor of faunaActors){const f=actor.userData.fauna;if(!f)continue;
+  const t=clock.elapsedTime+f.phase;actor.position.y=f.baseY+Math.sin(t*2.1)*.018;
+  if(f.kind==='city-pigeon')actor.rotation.y+=Math.sin(t*1.3+f.phase)*.0008;
+ }
  hudRefresh+=dt;if(hudRefresh>.2){hudRefresh=0;updatePlayerHUD();}
  if(driving){updateVehicle(dt);updateNPCs(dt);updatePolice(dt);drawMinimap(dt);return;}
  const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
