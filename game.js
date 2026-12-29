@@ -587,11 +587,13 @@ function spinWheels(vehicle,speed,dt,steer=0){
   w.node.quaternion.copy(_turn.setFromAxisAngle(w.up,w.front?steer:0)).multiply(_spin.setFromAxisAngle(w.axle,w.angle)).multiply(w.base);
  }
 }
-// Parked along the kerbs of the avenue.
+// Parked vehicles remain individually addressable so the player can steal them.
+const parkedCars=[];
 const paints=[0x8f2f28,0xb9bcb6,0x2f547a,0x5c6e52,0x232629,0xb58a3c,0xe4e1d8,0x6d3f63];
 [[-30,-7.6,'sedan'],[-19,-7.6,'hatch'],[21,-7.6,'pickup'],[33,-7.6,'sedan'],[-27,7.6,'pickup'],[-15,7.6,'sedan'],[52,7.6,'hatch'],[63,-7.6,'sedan']].forEach(([x,z,style],i)=>{
  const v=buildCar(paints[i%paints.length],style);dressVehicle(v,style==='hatch'?'hybrid-hatchback-car':style==='pickup'?'rusty-old-pickup-truck':['black-sedan-car','blue-sedan-car','burgundy-sedan-car','beige-sedan-car'][i%4]);v.root.position.set(x,0,z);v.root.rotation.y=z>0?0:Math.PI;world.add(v.root);
- fixedBox(x,v.height/2,z,v.len,v.height,v.width);
+ const collider=fixedBox(x,v.height/2,z,v.len,v.height,v.width,z>0?0:Math.PI);
+ parkedCars.push(Object.assign(v,{body:collider.parent(),collider,role:'parked',current:0,z,direction:0}));
 });
 // Moving traffic (right-hand driving): eastbound uses +z, westbound uses -z.
 const trafficCars=[];
@@ -601,7 +603,7 @@ function createTrafficVehicle(v,x,direction,speed,slug,line,wait=0,lane){
  v.root.position.set(x,0,z);v.root.rotation.y=direction>0?0:Math.PI;world.add(v.root);
  const body=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x,v.height/2,z));
  physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(v.len/2,v.height/2,v.width/2),body);
- trafficCars.push(Object.assign(v,{body,direction,speed,current:wait?0:speed,z,wait}));
+ trafficCars.push(Object.assign(v,{body,direction,speed,current:wait?0:speed,z,wait,role:'traffic'}));
 }
 const BUS='indian-state-transport-bus';
 // A traffic jam around the starting point; it starts moving after a while.
@@ -638,16 +640,23 @@ function updateTraffic(dt){
 }
 
 // One fully drivable vehicle using a dynamic Rapier rigid body.
-function createDriveableCar(x,z){
- const v=buildCar(0x596b73,'sedan');dressVehicle(v,'green-sedan-car');v.root.position.set(x,0,z);world.add(v.root);
+function makeDriveableVehicle(v,x,z,yaw=0,velocityX=0,velocityZ=0){
+ if(v.body)physicsWorld.removeRigidBody(v.body);
+ v.root.position.set(x,0,z);v.root.rotation.y=yaw;
  const body=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
-  .setTranslation(x,.9,z).enabledTranslations(true,false,true).setLinearDamping(.16).setAngularDamping(2.2)
+  .setTranslation(x,.9,z).setRotation({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)})
+  .enabledTranslations(true,false,true).setLinearDamping(.16).setAngularDamping(2.2)
   .enabledRotations(false,true,false).setCanSleep(false));
  const collider=physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(v.len/2,.65,v.width/2)
   .setMass(1120).setFriction(.0).setRestitution(.08),body);
- return Object.assign(v,{body,collider,steer:0});
+ body.setLinvel({x:velocityX,y:0,z:velocityZ},true);
+ return Object.assign(v,{body,collider,steer:0,role:'player',direction:0,current:0});
 }
-const playerCar=createDriveableCar(27,6.4);
+function createDriveableCar(x,z){
+ const v=buildCar(0x596b73,'sedan');dressVehicle(v,'green-sedan-car');world.add(v.root);
+ return makeDriveableVehicle(v,x,z,0);
+}
+let playerCar=createDriveableCar(27,6.4);
 function syncPlayerCar(dt,steer){
  const p=playerCar.body.translation(),r=playerCar.body.rotation(),v=playerCar.body.linvel();
  const forward=new THREE.Vector3(1,0,0).applyQuaternion(new THREE.Quaternion(r.x,r.y,r.z,r.w));
@@ -655,9 +664,44 @@ function syncPlayerCar(dt,steer){
  spinWheels(playerCar,v.x*forward.x+v.z*forward.z,dt,steer);
 }
 let driving=false;
-function nearestVehicle(){const p=playerCar.body.translation();return Math.hypot(p.x-player.pos.x,p.z-player.pos.z);}
-function enterVehicle(){
- driving=true;playerAvatar.visible=false;playerCollider.setEnabled(false);$('vehicle-hud').style.display='block';toast('Subiste al vehículo. WASD conducir · ESPACIO frenar · E bajar.');
+function nearestVehicle(){
+ const candidates=[playerCar,...trafficCars,...parkedCars];
+ let best=null,bestDistance=6.2;
+ for(const car of candidates){
+  if(!car||!car.root||car.len>6||!car.wheels||car.wheels.length!==4)continue;
+  const x=car.root.position.x,z=car.root.position.z,d=Math.hypot(x-player.pos.x,z-player.pos.z);
+  if(d<bestDistance){bestDistance=d;best=car;}
+ }
+ return best?{car:best,distance:bestDistance}:null;
+}
+function parkCurrentVehicle(){
+ if(!playerCar?.body)return;
+ const p=playerCar.body.translation(),r=playerCar.body.rotation();
+ const q=new THREE.Quaternion(r.x,r.y,r.z,r.w);
+ playerCar.root.position.set(p.x,p.y-.9,p.z);playerCar.root.quaternion.copy(q);
+ const collider=fixedBox(p.x,.72,p.z,playerCar.len,1.44,playerCar.width,playerCar.root.rotation.y);
+ physicsWorld.removeRigidBody(playerCar.body);
+ Object.assign(playerCar,{body:collider.parent(),collider,role:'parked',current:0,direction:0});
+ parkedCars.push(playerCar);
+}
+function enterVehicle(target=null){
+ const found=target?{car:target,distance:0}:nearestVehicle();
+ if(!found)return false;
+ const car=found.car;
+ if(car!==playerCar){
+  const x=car.root.position.x,z=car.root.position.z,yaw=car.root.rotation.y;
+  let vx=0,vz=0;
+  if(car.role==='traffic'){vx=car.direction*car.current;const i=trafficCars.indexOf(car);if(i>=0)trafficCars.splice(i,1);}
+  else if(car.role==='parked'){const i=parkedCars.indexOf(car);if(i>=0)parkedCars.splice(i,1);}
+  parkCurrentVehicle();
+  playerCar=makeDriveableVehicle(car,x,z,yaw,vx,vz);
+  raiseWanted(1);
+  for(const npc of npcActors){const d=Math.hypot(npc.position.x-x,npc.position.z-z);if(d<18){npc.userData.panicTimer=Math.max(npc.userData.panicTimer||0,5);npc.userData.fleeReason='carjacking';}}
+  toast('Robaste el vehículo. ¡Los testigos pueden alertar a la policía!');
+ }else toast('Subiste a tu vehículo.');
+ driving=true;playerAvatar.visible=false;playerCollider.setEnabled(false);
+ $('vehicle-hud').style.display='block';
+ return true;
 }
 function exitVehicle(){
  const p=playerCar.body.translation(),r=playerCar.body.rotation(),q=new THREE.Quaternion(r.x,r.y,r.z,r.w);
@@ -1351,7 +1395,8 @@ document.addEventListener('mousemove',e=>{if(locked){player.yaw-=e.movementX*.00
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2500)}
 function interact(){
  if(driving){exitVehicle();return;}
- if(nearestVehicle()<6.2){enterVehicle();return;}
+ const nearby=nearestVehicle();
+ if(nearby){enterVehicle(nearby.car);return;}
  talkToNPC();
 }
 function punch(){
