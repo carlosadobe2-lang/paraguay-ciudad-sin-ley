@@ -19,7 +19,7 @@ Juego 3D de mundo abierto directamente en el navegador (Three.js / WebGL).
 Se representan prácticas y referencias como tereré y pohã ñana, chipería, guarania, artesanía, ao po'i, ñandutí y poncho para'i. No todos los NPCs visten trajes tradicionales: la ropa cotidiana es la base del mundo contemporáneo.
 
 ## Kit Blender
-`blender/generate_npc_pack.py` crea un paquete humanoide procedural para Blender 3.6+. El archivo GLB solo se genera al ejecutar el script con Blender; todavía no se incluye como exportación verificada. El pack requiere una fase adicional de rigging, skinning, LOD y animaciones para sustituir los personajes actuales.
+`blender/build_reference_pack.py` es ahora la ruta de integración del personaje de referencia del usuario. Copiá el archivo `Walker_in_Black_Jacke_1110034008.blend` dentro de `blender/` y ejecutá:\n\n\`\`\`bash\nblender --background blender/Walker_in_Black_Jacke_1110034008.blend --python blender/build_reference_pack.py\n\`\`\`\n\nEl proceso conserva mallas, UV, materiales, normales y armature exportables, normaliza la altura a 2,18 m y genera `blender/paraguay_reference_pack.glb`. El navegador intenta cargar ese GLB automáticamente y sustituye los cuerpos de protagonista y NPCs; si el archivo no está presente o falla, mantiene el sistema procedural actual sin bloquear el juego. El GLB no se versiona hasta que la exportación desde el archivo original se ejecute y valide. El pack original todavía necesita retargeting/animaciones específicas y LOD para una locomoción profesional completa.
 
 ## Controles
 - WASD: mover
