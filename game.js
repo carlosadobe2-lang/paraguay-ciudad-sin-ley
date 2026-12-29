@@ -11,6 +11,10 @@ const physicsEvents = new RAPIER.EventQueue(true);
    No third-party texture files are redistributed by this build. */
 
 const $ = id => document.getElementById(id);
+const isMobile = matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+const quality = isMobile ? 'balanced' : 'high';
+let adaptivePixelRatio=Math.min(devicePixelRatio,isMobile?1.25:1.75);
+
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xa8c0c8);
 scene.fog = new THREE.FogExp2(0xa8c0c8, 0.0038);
@@ -23,11 +27,9 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
+renderer.useLegacyLights = false;
 document.body.appendChild(renderer.domElement);
 
-const isMobile = matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
-const quality = isMobile ? 'balanced' : 'high';
-let adaptivePixelRatio=Math.min(devicePixelRatio,isMobile?1.25:1.75);
 $('quality').textContent = 'ADAPTIVE';
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
