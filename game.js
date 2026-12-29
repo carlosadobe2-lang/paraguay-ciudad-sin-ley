@@ -536,6 +536,9 @@ function makeNPC(data,x,z,index){
  const type=citizenTypes[index%citizenTypes.length];
  const actor=createPerson({...type,...data});
  actor.position.set(x,0,z);actor.rotation.y=Math.random()*Math.PI*2;
+ const npcBody=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x,1.0,z));
+ const npcCollider=physicsWorld.createCollider(RAPIER.ColliderDesc.capsule(.62,.28).setFriction(.1),npcBody);
+ actor.userData.physicsBody=npcBody;actor.userData.physicsCollider=npcCollider;
  actor.userData.origin=new THREE.Vector3(x,0,z);
  actor.userData.target=new THREE.Vector3(x+(Math.random()-.5)*8,0,z+(Math.random()-.5)*8);
  actor.userData.speed=.35+Math.random()*.42;
@@ -622,6 +625,7 @@ function updateNPCs(dt){
   const dx=t.x-p.x,dz=t.z-p.z,dist=Math.hypot(dx,dz);
   if(dist<.65||dist>14){actor.userData.target.set(actor.userData.origin.x+(Math.random()-.5)*9,0,actor.userData.origin.z+(Math.random()-.5)*9)}
   else {p.x+=dx/dist*actor.userData.speed*dt;p.z+=dz/dist*actor.userData.speed*dt;actor.rotation.y=Math.atan2(-dx,-dz)}
+  actor.userData.physicsBody?.setNextKinematicTranslation({x:p.x,y:1.0,z:p.z});
   const moving=dist>.8,phase=actor.userData.walkPhase+=dt*(moving?7:1.5);
   const limbs=actor.userData.limbs;
   if(!actor.userData.referenceModel){
