@@ -206,9 +206,8 @@ async function loadAsuncionFootprints(){
   const response=await fetch('./data/asuncion-center.geojson',{cache:'force-cache'});
   if(!response.ok)throw new Error('OSM district data not published yet');
   const data=await response.json();if(!Array.isArray(data.features)||data.features.length<20)throw new Error('OSM district data is incomplete');
-  for(const body of staticBuildingBodies)physicsWorld.removeRigidBody(body);
-  for(const b of buildingGroups)b.visible=false;
-  buildingGroups.length=0;
+  // Keep the detailed local facades visible. OSM footprints add measured collision/climb data,
+  // but their flat extrusions are not used as a visual replacement for authored architecture.
   const palette=[0xc7aa88,0xd5c9b3,0xb87961,0xa6b4ad,0xd9d0bd,0x9b9b88,0xc3a48c];
   let count=0;
   const project=(coord)=>({x:(coord[0]+57.6359)*111320*Math.cos(-25.2867*Math.PI/180),z:-(coord[1]+25.2867)*111320});
@@ -222,8 +221,7 @@ async function loadAsuncionFootprints(){
     shape.closePath();
     const height=THREE.MathUtils.clamp(Number(feature.properties?.height)||6.2,2.8,42);
     const geo=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);geo.computeVertexNormals();
-    const mat=new THREE.MeshStandardMaterial({color:palette[count%palette.length],roughness:.88});
-    const mesh=new THREE.Mesh(geo,mat);mesh.castShadow=true;mesh.receiveShadow=true;world.add(mesh);
+    // Footprint retained for collision and traversal; facade visuals stay on the detailed local blockout.
     const xs=points.map(p=>p.x),zs=points.map(p=>p.z),minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs);
     const width=maxX-minX,depth=maxZ-minZ;
     if(width>.8&&depth>.8){
@@ -638,8 +636,16 @@ Promise.allSettled([loadHumanTemplate(HUMAN_ASSETS.casual),loadHumanTemplate(HUM
   if(humanTemplates[0]) attachRealHuman(playerAvatar,humanTemplates[0]);
   // Prefer a rigged, animated 1.8 m protagonist when the optional CC0 pack is available.
   humanAssetLoader.load('./assets/characters/player-rigged.glb',gltf=>{
-    attachRealHuman(playerAvatar,gltf.scene,true,gltf.animations||[]);
-    console.info('Animaciones del protagonista:',(gltf.animations||[]).map(c=>c.name));
+    const clips=gltf.animations||[];
+    attachRealHuman(playerAvatar,gltf.scene,true,clips);
+    // Reuse the same properly rigged pedestrian model for male crowd actors.
+    npcActors.forEach(actor=>{
+      const role=(actor.userData.role||'').toLowerCase();
+      const female=['chipera','artesana','vecina'].some(word=>role.includes(word));
+      if(!female) attachRealHuman(actor,gltf.scene,true,clips);
+      else actor.userData.staticPose=true;
+    });
+    console.info('Animaciones humanas:',clips.map(c=>c.name));
   },undefined,err=>console.info('Se usa el personaje humano CC0 estático de respaldo:',err));
   $('toast').textContent='Personajes humanos realistas cargados';
   $('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600);
@@ -690,6 +696,8 @@ let nearbyNPC=null;
 function updateNPCs(dt){
  for(const actor of npcActors){
   const p=actor.position,t=actor.userData.target;
+  if(actor.userData.mixer)actor.userData.mixer.update(dt);
+  if(actor.userData.staticPose){actor.rotation.y+=Math.sin(clock.elapsedTime*.35+actor.id)*dt*.035;continue;}
   if(actor.userData.historic){actor.userData.walkPhase+=dt*1.2;continue}
   const dx=t.x-p.x,dz=t.z-p.z,dist=Math.hypot(dx,dz);
   if(dist<.65||dist>14){actor.userData.target.set(actor.userData.origin.x+(Math.random()-.5)*9,0,actor.userData.origin.z+(Math.random()-.5)*9)}
