@@ -56,4 +56,5 @@ git -C "$rb" checkout -q 0943055db6ec570bcef9f2c8b41c9e5467c808f9
 blender --background --factory-startup --python-exit-code 1 --python blender/build_characters.py -- "$rb" assets/characters
 python3 tools/inspect_glb.py assets/characters/*.glb
 cp "$rb/LICENSE.md" assets/characters/ROCKETBOX-LICENSE.md
+python3 tools/build_asuncion_osm.py || echo 'WARNING GIS unavailable; procedural map fallback remains enabled'
 rm -rf "$work"
