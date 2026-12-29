@@ -1542,7 +1542,7 @@ const clock=new THREE.Clock();let frames=0,last=performance.now();
 // Slow daylight cycle: warm Paraguayan afternoon gradually transitions to evening.
 let dayClock=.64;
 const skyDay=new THREE.Color(0xc3d3df),skyDusk=new THREE.Color(0xb98a78),skyNight=new THREE.Color(0x101b2c),skyScratch=new THREE.Color(),white=new THREE.Color(0xffffff);
-const hemi=scene.children.find(o=>o.isHemisphereLight);
+const hemisphereLight=hemi;
 function updateEnvironment(dt){
  dayClock=(dayClock+dt/1800)%1;
  const sunAngle=dayClock*Math.PI*2-Math.PI/2;
@@ -1554,7 +1554,7 @@ function updateEnvironment(dt){
  sun.target.position.copy(player.pos);
  sun.position.set(player.pos.x-32,12+Math.max(0,Math.sin(sunAngle))*40,player.pos.z+22);
  sun.intensity=.12+daylight*4.0;
- hemi.intensity=.28+daylight*.68;
+ hemisphereLight.intensity=.28+daylight*.68;
  scene.fog.density=isMobile?.0018:.00125;
  renderer.toneMappingExposure=.92+daylight*.12;
  for(const lamp of streetLampLights)lamp.intensity=(1-daylight)*1.8;
