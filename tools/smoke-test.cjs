@@ -38,6 +38,23 @@ const { chromium } = require('playwright');
     // Measure the running game: heights, facing, wheel axles, grounding.
     await desktop.waitForFunction(() => window.__peopleReady, null, { timeout: 240000 });
     await desktop.waitForTimeout(4000);
+    const idlePoseA = await desktop.evaluate(() => {
+      const bones = [];
+      window.__debug.playerAvatar.userData.model.traverse(o => {
+        if (o.isBone) bones.push([o.name, o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w]);
+      });
+      return bones;
+    });
+    await desktop.waitForTimeout(1200);
+    const idlePoseB = await desktop.evaluate(() => {
+      const bones = [];
+      window.__debug.playerAvatar.userData.model.traverse(o => {
+        if (o.isBone) bones.push([o.name, o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w]);
+      });
+      return bones;
+    });
+    const idleMotion = idlePoseA.some((a, i) => idlePoseB[i] &&
+      Math.abs(a[1]-idlePoseB[i][1])+Math.abs(a[2]-idlePoseB[i][2])+Math.abs(a[3]-idlePoseB[i][3])+Math.abs(a[4]-idlePoseB[i][4]) > 0.002);
     require('fs').mkdirSync('screenshots', { recursive: true });
     await desktop.screenshot({ path: 'screenshots/inicio.png', timeout: 120000 });
     console.log('WHEELS', await desktop.evaluate(() => JSON.stringify([window.__debug.playerCar, ...window.__debug.trafficCars].map(c => [c.wheels.filter(w => w.node).length, c.root.children.length]))));
@@ -78,7 +95,11 @@ const { chromium } = require('playwright');
     for (const p of [report.player, ...report.npcs]) {
       if (!p.human) problems.push(p.name + ': sin modelo 3D');
       else if (p.height < 1.45 || p.height > 1.95 || p.head < 1.25 || p.facesForward < 0.6) problems.push(JSON.stringify(p));
+      if (p.human && !['idle', 'walk', 'run', 'talk'].every(clip => p.clips.includes(clip))) {
+        problems.push(p.name + ': faltan clips de animación ' + JSON.stringify(p.clips));
+      }
     }
+    if (!idleMotion) problems.push('La pose idle no cambia: posible T-pose o rig sin animación efectiva');
     if (report.axleAlongCar > 0.1) problems.push('ruedas mal orientadas');
     if (Math.hypot(after[0] - before[0], after[2] - before[2]) < 0.5) problems.push('el jugador no avanza');
     if (problems.length) errors.push(...problems);
