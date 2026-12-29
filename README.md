@@ -5,6 +5,7 @@ Juego 3D de mundo abierto directamente en el navegador (Three.js / WebGL).
 - Cámara de tercera persona y protagonista visible.
 - Ampliación del escenario con hitos estilizados inspirados en el Centro Histórico: Palacio de López, Panteón Nacional, Cabildo y Antigua Estación.
 - Corredor ribereño de la Costanera con superficie fluvial, paseo, luminarias, bancos y vegetación.
+- Edificios alineados a las calles (ya no se dibujan las huellas de OpenStreetMap, que no coincidían con las calles del juego).
 - Superficies PBR CC0 de asfalto, hormigón, revoque y ladrillo, con mapas de color, normales y rugosidad.
 - La reconstrucción es una interpretación a escala de videojuego, no una réplica topográfica milimétrica. Para precisión catastral se necesitan GIS, planos, mediciones y fotogrametría autorizada.
 
@@ -25,7 +26,7 @@ Se representan prácticas y referencias como tereré y pohã ñana, chipería, g
 - Movimiento en tercera persona con salto, escalada y físicas de personaje con Rapier.
 - Vehículo conducible con aceleración, dirección, frenado, colisiones y daño por choques fuertes.
 - Tráfico ambiental animado en la avenida principal.
-- Peatones con modelos humanos CC0 y ciclos de animación cuando está disponible el rig.
+- Peatones con modelos Microsoft Rocketbox (licencia MIT) convertidos con Blender, con animaciones de reposo, caminar, correr y hablar.
 - Sistema de alerta policial, persecución, daño y reaparición.
 - Misión narrativa por el centro y la Costanera, con recompensa en guaraníes.
 - Guardado automático local de progreso, dinero, salud y posición.
@@ -43,3 +44,7 @@ Se representan prácticas y referencias como tereré y pohã ñana, chipería, g
 - E: hablar, subir o bajar del vehículo.
 - En móviles aparecen controles táctiles en pantalla.
 
+
+
+## Recursos y pruebas
+`tools/fetch_assets.sh` descarga texturas CC0 y genera los personajes (requiere Blender). El flujo `Check game` ejecuta el juego en cada pull request y mide alturas, orientación, ruedas y movimiento.

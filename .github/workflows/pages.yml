@@ -21,101 +21,18 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Download CC0 realistic character assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p assets/characters
-          mkdir -p assets/vehicles
-          curl -fL --retry 3 'https://cdn.mint.gg/owned-artifacts/345db537d9511721361ece8f359731975285020afc400473d4a92256a73449f1' -o assets/characters/realistic-person.glb
-          curl -fL --retry 3 'https://cdn.mint.gg/owned-artifacts/66e2c9b3078ec18a6d13e050da17e2ae2d26496ead6a54cd25b0e6bf119a56bc' -o assets/characters/realistic-woman.glb
-          # Optional high-detail rigged protagonist; keep the deployment alive if the host changes.
-          curl -fL --retry 2 'https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.glb' -o assets/characters/player-rigged.glb || rm -f assets/characters/player-rigged.glb
-          # Optional CC0 sedan for the moving traffic layer.
-          curl -fL --retry 2 'https://mint.gg/free-3d-models/download/black-car.glb' -o assets/vehicles/black-car.glb || rm -f assets/vehicles/black-car.glb
-          python3 - <<'PY'
-          from pathlib import Path
-          import json, struct
-          root=Path('assets/characters')
-          for name in ('realistic-person.glb','realistic-woman.glb'):
-              path=root/name
-              data=path.read_bytes()
-              if len(data)<1024 or data[:4]!=b'glTF':
-                  raise SystemExit(f'Required GLB asset is invalid: {path}')
-              print(f'Validated {path}: {len(data):,} bytes')
-          vehicle=Path('assets/vehicles/black-car.glb')
-          if vehicle.exists() and (vehicle.stat().st_size<1024 or vehicle.read_bytes()[:4]!=b'glTF'):
-              print('Optional CC0 sedan download was not a GLB; using procedural traffic.')
-              vehicle.unlink()
-          elif vehicle.exists(): print(f'Validated {vehicle}: {vehicle.stat().st_size:,} bytes')
-          optional=root/'player-rigged.glb'
-          if optional.exists():
-              data=optional.read_bytes()
-              try:
-                  if len(data)<20 or data[:4]!=b'glTF': raise ValueError('invalid GLB header')
-                  chunk_length,chunk_type=struct.unpack_from('<II',data,12)
-                  if chunk_type!=0x4E4F534A: raise ValueError('missing GLB JSON chunk')
-                  document=json.loads(data[20:20+chunk_length].decode('utf-8').rstrip())
-                  animations=document.get('animations',[])
-                  if not animations: raise ValueError('no animation clips')
-                  print('Rigged player clips:', ', '.join(a.get('name','unnamed') for a in animations))
-                  print(f'Validated {optional}: {len(data):,} bytes')
-              except Exception as error:
-                  print(f'Optional rigged model disabled: {error}')
-                  optional.unlink()
-          PY
-      - name: Download CC0 photogrammetry PBR street surfaces
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p assets/hdri assets/textures/asphalt assets/textures/concrete assets/textures/plaster assets/textures/bricks
-          curl -fL --retry 3 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloppenheim_06_puresky_1k.hdr' -o assets/hdri/kloppenheim_06_puresky_1k.hdr
-          test "$(head -c 6 assets/hdri/kloppenheim_06_puresky_1k.hdr)" = '#?RADI'
-          curl -fL --retry 3 'https://ambientcg.com/get?file=Asphalt033_1K-JPG.zip' -o /tmp/asphalt.zip
-          curl -fL --retry 3 'https://ambientcg.com/get?file=Concrete046_1K-JPG.zip' -o /tmp/concrete.zip
-          curl -fL --retry 3 'https://ambientcg.com/get?file=Plaster001_1K-JPG.zip' -o /tmp/plaster.zip
-          curl -fL --retry 3 'https://ambientcg.com/get?file=Bricks097_1K-JPG.zip' -o /tmp/bricks.zip
-          unzip -oq /tmp/asphalt.zip -d assets/textures/asphalt
-          unzip -oq /tmp/concrete.zip -d assets/textures/concrete
-          unzip -oq /tmp/plaster.zip -d assets/textures/plaster
-          unzip -oq /tmp/bricks.zip -d assets/textures/bricks
-          find assets/textures -type f -maxdepth 3 -print
-      - name: Build real Asuncion building footprints from OpenStreetMap
-        run: python3 tools/build_asuncion_osm.py
-      - name: Validate OSM architecture scale and geometry
-        run: |
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          data=json.loads(Path('data/asuncion-center.geojson').read_text())
-          features=data.get('features', [])
-          assert len(features) >= 20, f'Only {len(features)} OSM buildings'
-          coords=[]
-          def walk(value):
-              if isinstance(value, list):
-                  if len(value)>=2 and all(isinstance(v,(int,float)) for v in value[:2]):
-                      coords.append(value[:2])
-                  else:
-                      for child in value: walk(child)
-          for feature in features: walk(feature.get('geometry',{}).get('coordinates',[]))
-          assert coords, 'OSM file has no coordinates'
-          lon=[p[0] for p in coords]; lat=[p[1] for p in coords]
-          assert max(lon)-min(lon) < 0.007, 'OSM longitude bounds exceed playable district'
-          assert max(lat)-min(lat) < 0.006, 'OSM latitude bounds exceed playable district'
-          print(f'Validated {len(features)} real building footprints; bounds {max(lon)-min(lon):.5f}° x {max(lat)-min(lat):.5f}°')
-          PY
+      - name: Install Blender
+        run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
+      - name: Download textures and build characters
+        run: tools/fetch_assets.sh
       - name: Validate JavaScript syntax
         run: node --input-type=module --check < game.js
-      - name: Upload site
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: .
-      - name: Deploy
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4
