@@ -241,6 +241,32 @@ async function loadAsuncionFootprints(){
 }
 loadAsuncionFootprints();
 
+// High-detail CC0 building asset for the immediate playable foreground.
+// The rest of the district remains streamed from the OSM footprint layer.
+streetAssetLoader.load('https://mint.gg/free-3d-models/download/realistic-city-building.glb', gltf => {
+ const template = gltf.scene;
+ template.traverse(o => {
+  if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}
+ });
+ const sourceBounds = new THREE.Box3().setFromObject(template);
+ const sourceSize = sourceBounds.getSize(new THREE.Vector3());
+ const scale = Math.min(12/Math.max(sourceSize.x,sourceSize.z,.001),12/Math.max(sourceSize.y,.001));
+ const placements = [[-18,57],[18,57],[-18,101],[18,101]];
+ for(let i=0;i<placements.length;i++){
+  const model = template.clone(true);
+  model.scale.setScalar(scale*(i%2?.92:1));
+  const box = new THREE.Box3().setFromObject(model);
+  model.position.set(placements[i][0],-box.min.y,placements[i][1]);
+  model.rotation.y = (i%2)*Math.PI/2;
+  world.add(model);
+  const body = physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(placements[i][0],6,placements[i][1]));
+  physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(4.8,6,4.8).setFriction(.8),body);
+  buildingGroups.push(model);
+ }
+ $('toast').textContent='Modelos urbanos PBR cargados';
+ $('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2200);
+}, undefined, err => console.warn('Modelos urbanos PBR no disponibles; se conserva la geometría local.',err));
+
 // Instanced tropical trees, palms and street-side saplings.
 function instancedTrees(count){
  const trunkG=new THREE.CylinderGeometry(.18,.27,4.2,7);
@@ -327,6 +353,27 @@ function createDriveableCar(x,z){
  return {root,body,collider,wheels,steer:0};
 }
 const playerCar=createDriveableCar(5.2,52);
+
+// Real CC0 vehicle model: replaces the temporary box-built car when available.
+// The Rapier body remains the authoritative collision/handling shape.
+const streetAssetLoader = new GLTFLoader();
+streetAssetLoader.load('https://mint.gg/free-3d-models/download/realistic-modern-car.glb', gltf => {
+ const visual = gltf.scene;
+ visual.traverse(o => {
+  if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}
+ });
+ const bounds = new THREE.Box3().setFromObject(visual);
+ const size = bounds.getSize(new THREE.Vector3());
+ const horizontal = Math.max(size.x,size.z,.001);
+ visual.scale.setScalar(4.15/horizontal);
+ visual.rotation.y = Math.PI;
+ const fitted = new THREE.Box3().setFromObject(visual);
+ visual.position.y -= fitted.min.y;
+ playerCar.root.clear();
+ playerCar.root.add(visual);
+ playerCar.wheels.length = 0;
+}, undefined, err => console.warn('No se pudo cargar el modelo PBR del vehículo; se conserva el vehículo de respaldo.',err));
+
 let driving=false;
 function nearestVehicle(){const p=playerCar.body.translation();return Math.hypot(p.x-player.pos.x,p.z-player.pos.z);}
 function enterVehicle(){
