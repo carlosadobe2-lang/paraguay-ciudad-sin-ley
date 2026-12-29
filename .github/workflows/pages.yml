@@ -48,11 +48,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p assets/textures/asphalt assets/textures/concrete
+          mkdir -p assets/textures/asphalt assets/textures/concrete assets/textures/plaster assets/textures/bricks
           curl -fL --retry 3 'https://ambientcg.com/get?file=Asphalt033_1K-JPG.zip' -o /tmp/asphalt.zip
           curl -fL --retry 3 'https://ambientcg.com/get?file=Concrete046_1K-JPG.zip' -o /tmp/concrete.zip
+          curl -fL --retry 3 'https://ambientcg.com/get?file=Plaster001_1K-JPG.zip' -o /tmp/plaster.zip
+          curl -fL --retry 3 'https://ambientcg.com/get?file=Bricks097_1K-JPG.zip' -o /tmp/bricks.zip
           unzip -oq /tmp/asphalt.zip -d assets/textures/asphalt
           unzip -oq /tmp/concrete.zip -d assets/textures/concrete
+          unzip -oq /tmp/plaster.zip -d assets/textures/plaster
+          unzip -oq /tmp/bricks.zip -d assets/textures/bricks
           find assets/textures -type f -maxdepth 3 -print
       - name: Build real Asuncion building footprints from OpenStreetMap
         run: python3 tools/build_asuncion_osm.py
