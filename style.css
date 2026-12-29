@@ -20,3 +20,5 @@
  #mission{max-width:58vw}
  #crosshair{opacity:.65}
 }
+/* Responsive HUD correction. */
+@media(max-width:760px){#minimap{top:190px;left:12px;width:108px;height:108px}.stats{top:76px;max-width:calc(100vw - 24px);gap:8px}#mission{top:128px;right:12px;max-width:calc(100vw - 150px);min-width:150px;font-size:10px}.brand{max-width:80vw}.brand small{font-size:8px;letter-spacing:1px}}
