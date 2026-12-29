@@ -347,8 +347,8 @@ optimizeBuildingMeshes();
 
 // Small reusable interiors sit outside the playable street grid but inside the streamed world bounds.
 const STORE_ROOM={x:280,z:280};
-cube(world,STORE_ROOM.x,.1,STORE_ROOM.z,14,.2,12,mats.concrete,false,true);
-fixedBox(STORE_ROOM.x,.1,STORE_ROOM.z,14,.2,12);
+cube(world,STORE_ROOM.x,-.1,STORE_ROOM.z,14,.2,12,mats.concrete,false,true);
+fixedBox(STORE_ROOM.x,-.1,STORE_ROOM.z,14,.2,12);
 const storeWallMat=new THREE.MeshStandardMaterial({color:0x9a8b70,roughness:.92});
 cube(world,STORE_ROOM.x-7,2.1,STORE_ROOM.z, .25,4,12,storeWallMat,false,true);
 cube(world,STORE_ROOM.x+7,2.1,STORE_ROOM.z, .25,4,12,storeWallMat,false,true);
@@ -1508,7 +1508,8 @@ function punch(){
  const hit=npcActors.map(a=>({a,d:inFront(a)})).filter(x=>x.d<Infinity).sort((a,b)=>a.d-b.d)[0];
  if(hit){
   hit.a.position.x+=f.x*.7;hit.a.position.z+=f.z*.7;hit.a.userData.origin.x=hit.a.position.x;
-  raiseWanted(Math.min(3,wantedLevel+1));toast('Golpe: '+hit.a.userData.name+' retrocede. La policía fue alertada.');
+  hit.a.userData.panicTimer=Math.max(hit.a.userData.panicTimer||0,3.5);hit.a.userData.hitTimer=.38;hit.a.userData.knockback=f.clone().multiplyScalar(1.4);hit.a.userData.health=Math.max(0,(hit.a.userData.health??100)-18);
+  raiseWanted(Math.min(3,wantedLevel+1));toast('Golpe: '+hit.a.userData.name+' retrocede y huye. La policía fue alertada.');
  }else if(policeOfficer&&inFront(policeOfficer)<Infinity){wantedTimer=48;toast('Golpeaste a un agente. La búsqueda continúa.');}
  else toast('Puñetazo al aire.');
 }
@@ -1656,7 +1657,7 @@ function update(dt){
  if(!lomiteriaDone&&player.pos.distanceTo(marker.position)<3){toast('Llegaste a la lomitería. Ahora buscá a la chipera.');setStoryObjective();}
 }
 // Read-only hooks used by the automated check (tools/smoke-test.cjs).
-window.__debug={player,playerAvatar,npcActors,trafficCars,playerCar,buildingGroups,THREE,skinnedBounds};
+window.__debug={player,playerAvatar,npcActors,trafficCars,parkedCars,buildingGroups,storeEntrances,THREE,skinnedBounds,moveVelocity:playerMoveVelocity,get playerCar(){return playerCar;},get driving(){return driving;},get activeStore(){return activeStore;},get weaponAmmo(){return weaponDefs[equippedWeapon].mag;},get weaponName(){return equippedWeapon;},interact,shoot,enterVehicle,exitVehicle,setPlayerPos(x,z){player.pos.set(x,0,z);playerBody.setTranslation({x,y:.93,z},true);playerAvatar.position.copy(player.pos);}};
 function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);
  frames++;const now=performance.now();if(now-last>1000){
