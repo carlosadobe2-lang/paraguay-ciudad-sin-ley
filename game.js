@@ -953,7 +953,15 @@ function attachHuman(actor,gltf,height){
  const restBones=[];
  model.traverse(o=>{if(o.isBone)restBones.push({bone:o,quaternion:o.quaternion.clone()});});
  const bones=restBones.map(item=>item.bone);
- Object.assign(actor.userData,{human:true,height,mixer,actions,active:null,holder,model,restBones,animationBroken:false});
+ // Cache all limb references once; traversing the full 80-bone rig every frame
+ // for every pedestrian was wasting CPU in the procedural fallback.
+ const poseBones={};
+ for(const side of ['L','R'])poseBones[side]={
+  upper:findBone(model,side+' UpperArm'),fore:findBone(model,side+' Forearm'),hand:findBone(model,side+' Hand'),
+  thigh:findBone(model,side+' Thigh')||findBone(model,side+' UpperLeg'),
+  calf:findBone(model,side+' Calf')||findBone(model,side+' LowerLeg'),foot:findBone(model,side+' Foot')
+ };
+ Object.assign(actor.userData,{human:true,height,mixer,actions,active:null,holder,model,restBones,poseBones,animationBroken:false});
  // Probe a real walk cycle at two non-periodic sample points. Some exporters
  // preserve clip names and channels while binding no useful transforms in Three.js.
  let walkResponsive=false;
@@ -992,7 +1000,9 @@ function aimBone(bone,child,dir,weight=1){
  bone.quaternion.slerp(_p.invert().multiply(_q.multiply(_w)),weight);
 }
 function armBones(actor,side){
- const u=actor.userData;u.arms||={};
+ const u=actor.userData;
+ if(u.poseBones?.[side])return [u.poseBones[side].upper,u.poseBones[side].fore,u.poseBones[side].hand];
+ u.arms||={};
  return u.arms[side]||=[findBone(u.model,side+' UpperArm'),findBone(u.model,side+' Forearm'),findBone(u.model,side+' Hand')];
 }
 // Fallback for GLBs whose animation tracks were not exported or renamed by Blender.
@@ -1010,9 +1020,10 @@ function proceduralHumanPose(actor,mode='idle',phase=0){
   const armDir=down.clone().addScaledVector(forward,.18+swing).add(new THREE.Vector3(sign*.08,0,0));
   aimBone(upper,fore,armDir);
   aimBone(fore,hand,down.clone().addScaledVector(forward,.32).normalize());
-  const thigh=findBone(u.model,side+' Thigh')||findBone(u.model,side+' UpperLeg');
-  const calf=findBone(u.model,side+' Calf')||findBone(u.model,side+' LowerLeg');
-  const foot=findBone(u.model,side+' Foot');
+  const leg=u.poseBones?.[side]||{};
+  const thigh=leg.thigh||findBone(u.model,side+' Thigh')||findBone(u.model,side+' UpperLeg');
+  const calf=leg.calf||findBone(u.model,side+' Calf')||findBone(u.model,side+' LowerLeg');
+  const foot=leg.foot||findBone(u.model,side+' Foot');
   const legSwing=mode==='walk'||mode==='run'?Math.sin(phase+(side==='L'?0:Math.PI))*(mode==='run'?.48:.3):0;
   aimBone(thigh,calf,down.clone().addScaledVector(forward,legSwing));
   aimBone(calf,foot,down.clone().addScaledVector(forward,Math.max(0,legSwing)*.55).addScaledVector(up,Math.max(0,legSwing)*.12));
