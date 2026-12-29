@@ -21,28 +21,25 @@ Se representan prácticas y referencias como tereré y pohã ñana, chipería, g
 ## Kit Blender
 `blender/build_reference_pack.py` es ahora la ruta de integración del personaje de referencia del usuario. Copiá el archivo `Walker_in_Black_Jacke_1110034008.blend` dentro de `blender/` y ejecutá:\n\n\`\`\`bash\nblender --background blender/Walker_in_Black_Jacke_1110034008.blend --python blender/build_reference_pack.py\n\`\`\`\n\nEl proceso conserva mallas, UV, materiales, normales y armature exportables, normaliza la altura a 2,18 m y genera `blender/paraguay_reference_pack.glb`. El navegador intenta cargar ese GLB automáticamente y sustituye los cuerpos de protagonista y NPCs; si el archivo no está presente o falla, mantiene el sistema procedural actual sin bloquear el juego. El GLB no se versiona hasta que la exportación desde el archivo original se ejecute y valide. El pack original todavía necesita retargeting/animaciones específicas y LOD para una locomoción profesional completa.
 
-## Sistemas jugables añadidos
+## Sistemas jugables
+- Movimiento en tercera persona con salto, escalada y físicas de personaje con Rapier.
+- Vehículo conducible con aceleración, dirección, frenado, colisiones y daño por choques fuertes.
 - Tráfico ambiental animado en la avenida principal.
-- Ciclo continuo de día y noche, con cielo, niebla, intensidad solar y faroles urbanos adaptativos.
-- Minimapa esquemático en tiempo real con jugador, habitantes y objetivo.
-- Guardado automático local de capítulo y posición del jugador.
-- Cámara de tercera persona con corrección de obstrucciones frente a fachadas, tanto a pie como al conducir.
+- Peatones con modelos humanos CC0 y ciclos de animación cuando está disponible el rig.
+- Sistema de alerta policial, persecución, daño y reaparición.
+- Misión narrativa por el centro y la Costanera, con recompensa en guaraníes.
+- Guardado automático local de progreso, dinero, salud y posición.
+- Ciclo de día y noche, faroles, iluminación HDRI y materiales PBR.
+- Minimapa en tiempo real y controles táctiles para móviles.
+- Optimización de fachadas por lotes de geometría para reducir draw calls.
 
 ## Controles
-- WASD: mover
-- Mouse: orientar cámara
-- Shift: correr
-- Espacio: saltar
-- E: hablar/interactuar
-- ESC: liberar el mouse
+- WASD: mover / conducir.
+- Mouse: cámara; en móvil, arrastrar la pantalla.
+- Shift: correr / acelerar.
+- Espacio: saltar / frenar.
+- F: golpear.
+- C + W/S: escalar cuando estás junto a una fachada.
+- E: hablar, subir o bajar del vehículo.
+- En móviles aparecen controles táctiles en pantalla.
 
-## Fuentes documentales
-- [MOPC — Revitalización del Centro Histórico](https://mopc.gov.py/mopc-licita-obras-para-revitalizar-el-centro-historico-de-asuncion/)
-- [MOPC — Centro Histórico y Asunción 500](https://mopc.gov.py/el-centro-historico-de-asuncion-avanza-con-obras-hacia-su-quinto-centenario/)
-- [Proyecto de Resiliencia Urbana de la Franja Costera](https://resilienciaurbana.gov.py/)
-- [Secretaría Nacional de Cultura — Tereré](https://cultura.gov.py/2025/09/terere/)
-- [Secretaría Nacional de Cultura — Poncho Para'i](https://cultura.gov.py/2025/09/poncho-parai/)
-- [Museo del Barro — Ao po'i y ñandutí](https://www.youtube.com/watch?v=M1eM2J3qAjo)
-
-## Estado técnico honesto
-Esta iteración amplía el escenario, la ambientación, los materiales y la primera misión. No equivale todavía a calidad GTA VI: faltan personajes humanos escaneados o modelados profesionalmente, esqueletos y animaciones completas, vehículos conducibles, audio, interiores y validación visual en distintos equipos. Los assets externos solo se incorporarán con licencia compatible y atribución registrada.
