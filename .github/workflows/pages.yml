@@ -32,10 +32,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p assets/characters
+          mkdir -p assets/vehicles
           curl -fL --retry 3 'https://cdn.mint.gg/owned-artifacts/345db537d9511721361ece8f359731975285020afc400473d4a92256a73449f1' -o assets/characters/realistic-person.glb
           curl -fL --retry 3 'https://cdn.mint.gg/owned-artifacts/66e2c9b3078ec18a6d13e050da17e2ae2d26496ead6a54cd25b0e6bf119a56bc' -o assets/characters/realistic-woman.glb
           # Optional high-detail rigged protagonist; keep the deployment alive if the host changes.
           curl -fL --retry 2 'https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.glb' -o assets/characters/player-rigged.glb || rm -f assets/characters/player-rigged.glb
+          # Optional CC0 sedan for the moving traffic layer.
+          curl -fL --retry 2 'https://mint.gg/free-3d-models/download/black-car.glb' -o assets/vehicles/black-car.glb || rm -f assets/vehicles/black-car.glb
           python3 - <<'PY'
           from pathlib import Path
           import json, struct
@@ -46,6 +49,11 @@ jobs:
               if len(data)<1024 or data[:4]!=b'glTF':
                   raise SystemExit(f'Required GLB asset is invalid: {path}')
               print(f'Validated {path}: {len(data):,} bytes')
+          vehicle=Path('assets/vehicles/black-car.glb')
+          if vehicle.exists() and (vehicle.stat().st_size<1024 or vehicle.read_bytes()[:4]!=b'glTF'):
+              print('Optional CC0 sedan download was not a GLB; using procedural traffic.')
+              vehicle.unlink()
+          elif vehicle.exists(): print(f'Validated {vehicle}: {vehicle.stat().st_size:,} bytes')
           optional=root/'player-rigged.glb'
           if optional.exists():
               data=optional.read_bytes()
