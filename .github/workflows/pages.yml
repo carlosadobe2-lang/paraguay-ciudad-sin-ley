@@ -48,7 +48,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p assets/textures/asphalt assets/textures/concrete assets/textures/plaster assets/textures/bricks
+          mkdir -p assets/hdri assets/textures/asphalt assets/textures/concrete assets/textures/plaster assets/textures/bricks
+          curl -fL --retry 3 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloppenheim_06_puresky_1k.hdr' -o assets/hdri/kloppenheim_06_puresky_1k.hdr
+          test "$(head -c 6 assets/hdri/kloppenheim_06_puresky_1k.hdr)" = '#?RADI'
           curl -fL --retry 3 'https://ambientcg.com/get?file=Asphalt033_1K-JPG.zip' -o /tmp/asphalt.zip
           curl -fL --retry 3 'https://ambientcg.com/get?file=Concrete046_1K-JPG.zip' -o /tmp/concrete.zip
           curl -fL --retry 3 'https://ambientcg.com/get?file=Plaster001_1K-JPG.zip' -o /tmp/plaster.zip
