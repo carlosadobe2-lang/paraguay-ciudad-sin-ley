@@ -432,7 +432,7 @@ const poleInstances=new THREE.InstancedMesh(new THREE.CylinderGeometry(.18,.22,1
 const crossInstances=new THREE.InstancedMesh(boxGeo,mats.rust,polePositions.length);
 const transformerInstances=new THREE.InstancedMesh(boxGeo,mats.dark,polePositions.length);
 polePositions.forEach(([x,z],i)=>{
- poleDummy.position.set(x,5.3,z);poleDummy.updateMatrix();poleInstances.setMatrixAt(i,poleDummy.matrix);
+ poleDummy.position.set(x,5.3,z);poleDummy.scale.set(1,1,1);poleDummy.updateMatrix();poleInstances.setMatrixAt(i,poleDummy.matrix);
  poleDummy.position.set(x,10.3,z);poleDummy.scale.set(.95,.16,.18);poleDummy.updateMatrix();crossInstances.setMatrixAt(i,poleDummy.matrix);
  poleDummy.position.set(x,11.1,z);poleDummy.scale.set(.42,.9,.4);poleDummy.updateMatrix();transformerInstances.setMatrixAt(i,poleDummy.matrix);
  const body=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,5.3,z));
