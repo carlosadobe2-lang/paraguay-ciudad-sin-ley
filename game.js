@@ -1124,14 +1124,14 @@ function attachHuman(actor,gltf,height){
 }
 function playAction(actor,name,speed=1,dt=1/60){
  if(actor.userData.animationBroken)return;
- const next=actor.userData.actions?.[name]||actor.userData.actions?.idle;
+ const actions=actor.userData.actions;
+ const next=actions?.[name]||(name==='idle'?actions?.walk:null)||actions?.idle;
  if(!next)return;
  const active=actor.userData.active;
- if(next===active){next.setEffectiveTimeScale(THREE.MathUtils.damp(next.getEffectiveTimeScale(),speed,5,dt));return;}
- // Explicit complementary fades are more reliable for clips exported from the
- // Rocketbox/Blender pipeline than crossFadeFrom(..., warp=true), which can
- // time-warp short clips almost to a standstill.
- next.reset().setEffectiveTimeScale(speed).fadeIn(.22).play();
+ const targetSpeed=name==='idle'&&!actions?.idle?0:speed; // freeze the first walk pose as a natural standing fallback
+ if(next===active){next.setEffectiveTimeScale(THREE.MathUtils.damp(next.getEffectiveTimeScale(),targetSpeed,5,dt));return;}
+ // Explicit complementary fades are more reliable for clips exported from Blender.
+ next.reset().setEffectiveTimeScale(targetSpeed).fadeIn(.22).play();
  if(active)active.fadeOut(.22);
  actor.userData.active=next;
 }
@@ -1194,8 +1194,14 @@ function apron(){
 }
 let policeModel=null;
 async function loadPeople(){
- const males=(await Promise.all([1,2,3,4,5].map(i=>loadGLB('male'+i)))).filter(Boolean);
- const females=(await Promise.all([1,2,3,4,5].map(i=>loadGLB('female'+i)))).filter(Boolean);
+ // CC0 high-detail Blender-ready humans take priority; Rocketbox remains a safe fallback.
+ const [cc0Male,cc0Female,cc0Casual]=await Promise.all([
+  loadGLB('cc0-male'),loadGLB('cc0-female'),loadGLB('cc0-casual-male')
+ ]);
+ const legacyMales=(await Promise.all([1,2,3,4,5].map(i=>loadGLB('male'+i)))).filter(Boolean);
+ const legacyFemales=(await Promise.all([1,2,3,4,5].map(i=>loadGLB('female'+i)))).filter(Boolean);
+ const males=[cc0Male,cc0Casual,...legacyMales].filter(Boolean);
+ const females=[cc0Female,...legacyFemales].filter(Boolean);
  policeModel=await loadGLB('police');
  if(males.length)attachHuman(playerAvatar,males[0],HEIGHTS.m);
  let m=1,f=1;
