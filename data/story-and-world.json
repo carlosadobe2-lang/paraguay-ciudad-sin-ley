@@ -1,0 +1,39 @@
+{
+  "title": "Paraguay: Ciudad Sin Ley",
+  "setting": "Asunción contemporánea, reconstrucción jugable inspirada en referencias urbanas y culturales de 2019–2026.",
+  "time_layers": [
+    {"period":"2019–2020","focus":"Centro tradicional, comercio de calle, transporte colectivo, espacios patrimoniales y prácticas sociales cotidianas."},
+    {"period":"2021–2023","focus":"Reactivación cultural, artesanía, tereré, guarania y recuperación de espacios públicos."},
+    {"period":"2024–2026","focus":"Resiliencia urbana de la franja costera, recuperación del Centro Histórico, proyectos de revitalización y Costanera."}
+  ],
+  "districts": [
+    {"name":"Centro Histórico","landmarks":["Palacio de López","Panteón Nacional de los Héroes","Cabildo","Antigua Estación del Ferrocarril","Plaza Uruguaya","Calle Palma"],"visual_language":"Fachadas eclécticas, galerías, balcones, rejas, veredas comerciales, cableado aéreo y plazas."},
+    {"name":"Costanera","landmarks":["Ribera del río Paraguay","Paseo peatonal","Miradores y mobiliario urbano"],"visual_language":"Horizonte fluvial ancho, vegetación ribereña, luminarias, paseo y transición entre ciudad y río."},
+    {"name":"Loma San Jerónimo","landmarks":["Escalinatas","Casas de colores","Pasajes barriales"],"visual_language":"Topografía de loma, viviendas compactas, murales y pasajes estrechos."}
+  ],
+  "story": {
+    "chapter_1":"La ciudad despierta: el protagonista recibe un encargo de una comerciante del centro y debe recorrer el barrio para encontrar a tres vecinos.",
+    "chapter_2":"La memoria de las calles: una artesana y un músico revelan historias del patrimonio, la guarania y los oficios tradicionales.",
+    "chapter_3":"Orilla adentro: un encargo lleva al jugador hacia la Costanera y sus espacios públicos; conoce a vendedores, pescadores y trabajadores.",
+    "chapter_4":"La noche asuncena: una red de favores, transporte, música y pequeños comercios conecta el Centro Histórico con los barrios."
+  },
+  "npc_archetypes": [
+    {"role":"Vendedora de chipa","wardrobe":"Delantal de trabajo, blusa de algodón, pañuelo o gorra práctica, canasto de mimbre."},
+    {"role":"Vendedor de tereré","wardrobe":"Remera cotidiana, pantalón liviano, termo forrado, guampa y bombilla."},
+    {"role":"Estudiante","wardrobe":"Mochila usada, uniforme o ropa urbana informal, zapatillas."},
+    {"role":"Artesana","wardrobe":"Blusa de algodón, detalles de ao po'i/ñandutí como accesorios y bolso de trabajo."},
+    {"role":"Músico","wardrobe":"Ropa cotidiana, guitarra; poncho para'i solo en contexto cultural pertinente."},
+    {"role":"Trabajador de obra","wardrobe":"Camisa de trabajo, pantalón resistente, botas y protección adecuada."},
+    {"role":"Chofer de colectivo","wardrobe":"Camisa práctica, identificación laboral y accesorios de cabina."},
+    {"role":"Vendedora ambulante","wardrobe":"Ropa urbana realista, bolso, sombrilla o pequeño puesto."},
+    {"role":"Vecina del barrio","wardrobe":"Ropa cotidiana variada, sandalias o calzado de calle."},
+    {"role":"Ciclista de Costanera","wardrobe":"Ropa deportiva ligera, casco y bicicleta."}
+  ],
+  "cultural_guardrails": [
+    "La vestimenta tradicional se representa con contexto y respeto; no se convierte a todos los ciudadanos en personajes folclóricos.",
+    "El poncho para'i de 60 listas y el ao po'i son textiles concretos, no patrones genéricos intercambiables.",
+    "Los personajes históricos son recreaciones educativas, no retratos fotorrealistas ni afirmaciones de likeness exacto.",
+    "La ciudad es una reconstrucción artística a escala jugable; las posiciones y dimensiones requieren levantamiento geoespacial para precisión milimétrica."
+  ],
+  "asset_policy": "Priorizar modelos originales y recursos CC0/CC-BY con licencia y atribución registradas. No usar escaneos de personas identificables sin consentimiento y derechos de uso."
+}
