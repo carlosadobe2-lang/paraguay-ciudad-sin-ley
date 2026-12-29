@@ -1295,16 +1295,6 @@ function updatePlayerWeaponPose(dt){
  const forward=new THREE.Vector3(0,0,-1).applyQuaternion(basis.getWorldQuaternion(new THREE.Quaternion()));
  const right=new THREE.Vector3(1,0,0).applyQuaternion(basis.getWorldQuaternion(new THREE.Quaternion()));
  const down=new THREE.Vector3(0,-1,0),up=new THREE.Vector3(0,1,0);
- if(player.crouching){
-  for(const side of ['L','R']){
-   const prefix=side==='L'?'Left':'Right';
-   const thigh=findBone(u.model,side+' Thigh')||findBone(u.model,prefix+'UpLeg')||findBone(u.model,prefix+'Thigh');
-   const calf=findBone(u.model,side+' Calf')||findBone(u.model,prefix+'Leg')||findBone(u.model,prefix+'Calf');
-   const foot=findBone(u.model,prefix+'Foot');
-   if(thigh&&calf)aimBone(thigh,calf,down.clone().addScaledVector(forward,.28).normalize(),.72);
-   if(calf&&foot)aimBone(calf,foot,down.clone().addScaledVector(forward,.42).normalize(),.78);
-  }
- }
  if(player.aiming){
   for(const side of ['L','R']){
    const [upper,fore,hand]=playerArmChain(side);if(!upper||!fore||!hand)continue;
@@ -1741,7 +1731,7 @@ function update(dt){
  if(keys.KeyW)move.add(f);if(keys.KeyS)move.sub(f);if(keys.KeyD)move.add(r);if(keys.KeyA)move.sub(r);
  if(move.lengthSq())move.normalize();
  const fast=keys.ShiftLeft||keys.ShiftRight;
- const desiredVelocity=move.clone().multiplyScalar(player.crouching?1.05:fast?5.15:2.05);
+ const desiredVelocity=move.clone().multiplyScalar(player.crouching?0:fast?5.15:2.05);
  const velocityResponse=move.lengthSq()?(fast?8.5:9.2):6.4;
  playerMoveVelocity.lerp(desiredVelocity,1-Math.exp(-velocityResponse*dt));
  playerMoveAcceleration.copy(playerMoveVelocity).sub(previousMoveVelocity).multiplyScalar(1/Math.max(dt,.001));
@@ -1794,8 +1784,7 @@ function update(dt){
  playerAvatar.rotation.x=THREE.MathUtils.damp(playerAvatar.rotation.x,leanForward,7,dt);
  playerAvatar.rotation.z=THREE.MathUtils.damp(playerAvatar.rotation.z,leanSide,7,dt);
  const gait=running?Math.sin(locomotionPhase*2):0;
- playerAvatar.scale.y=THREE.MathUtils.damp(playerAvatar.scale.y,player.crouching ? .88 : 1,12,dt);
- playerAvatar.position.y=player.pos.y+(player.crouching?-.12:running?Math.abs(gait)*.025:Math.sin(clock.elapsedTime*1.5)*.006);
+ playerAvatar.position.y=player.pos.y+(running?Math.abs(gait)*.025:Math.sin(clock.elapsedTime*1.5)*.006);
  if(playerAvatar.userData.human){
   playPlayerAction(playerAvatar,playerAction,locomotionRate,dt);
   playerAvatar.userData.mixer.update(dt);
