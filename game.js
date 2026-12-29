@@ -969,9 +969,26 @@ characterController.enableAutostep(.35,.2,true);
 characterController.enableSnapToGround(.18);
 camera.position.set(0,3.6,60);camera.lookAt(0,1.4,52);
 const keys={};let locked=false;player.climbing=false;player.punchTimer=0;
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')interact();if(e.code==='KeyF')punch()});
+addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();keys[e.code]=true;if(e.code==='KeyE')interact();if(e.code==='KeyF')punch()});
+document.querySelectorAll('#touch-controls [data-code]').forEach(button=>{
+ const code=button.dataset.code;
+ const release=()=>{keys[code]=false;button.classList.remove('pressed')};
+ button.addEventListener('pointerdown',e=>{e.preventDefault();keys[code]=true;button.classList.add('pressed');button.setPointerCapture?.(e.pointerId)});
+ ['pointerup','pointercancel','lostpointercapture'].forEach(name=>button.addEventListener(name,release));
+});
+document.querySelectorAll('#touch-controls [data-action]').forEach(button=>{
+ button.addEventListener('pointerdown',e=>{e.preventDefault();if(button.dataset.action==='interact')interact();else punch();});
+});
+let touchLook=null;
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')touchLook={id:e.pointerId,x:e.clientX,y:e.clientY}});
+renderer.domElement.addEventListener('pointermove',e=>{
+ if(!touchLook||touchLook.id!==e.pointerId)return;
+ const dx=e.clientX-touchLook.x,dy=e.clientY-touchLook.y;touchLook.x=e.clientX;touchLook.y=e.clientY;
+ player.yaw-=dx*.006;player.pitch=THREE.MathUtils.clamp(player.pitch-dy*.004,-1.25,1.25);
+});
+['pointerup','pointercancel'].forEach(name=>renderer.domElement.addEventListener(name,e=>{if(touchLook?.id===e.pointerId)touchLook=null}));
 addEventListener('keyup',e=>keys[e.code]=false);
-renderer.domElement.addEventListener('click',()=>{if($('start').style.display==='none')renderer.domElement.requestPointerLock()});
+renderer.domElement.addEventListener('click',()=>{if(!isMobile&&$('start').style.display==='none')renderer.domElement.requestPointerLock()});
 document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);
 document.addEventListener('mousemove',e=>{if(locked){player.yaw-=e.movementX*.0022;player.pitch=THREE.MathUtils.clamp(player.pitch-e.movementY*.002,-1.35,1.35)}});
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2500)}
@@ -982,7 +999,7 @@ function interact(){
 }
 function punch(){player.punchTimer=.32;const hit=npcActors.map(a=>({a,d:Math.hypot(a.position.x-player.pos.x,a.position.z-player.pos.z)})).filter(x=>x.d<2.7).sort((a,b)=>a.d-b.d)[0];if(hit){const dx=hit.a.position.x-player.pos.x,dz=hit.a.position.z-player.pos.z,len=Math.max(.001,Math.hypot(dx,dz));hit.a.position.x+=dx/len*2.2;hit.a.position.z+=dz/len*2.2;raiseWanted(Math.min(3,wantedLevel+1));toast('Golpe: '+hit.a.userData.name+' retrocede. La policía fue alertada.')}else if(policeOfficer&&Math.hypot(policeOfficer.position.x-player.pos.x,policeOfficer.position.z-player.pos.z)<2.7){wantedTimer=48;toast('Golpeaste a un agente. La búsqueda continúa.')}else toast('Puñetazo al aire.')}
 function nearestClimbable(){let best=null,bestD=2.25;for(const b of buildingGroups){const box=new THREE.Box3().setFromObject(b);const x=THREE.MathUtils.clamp(player.pos.x,box.min.x,box.max.x),z=THREE.MathUtils.clamp(player.pos.z,box.min.z,box.max.z),d=Math.hypot(player.pos.x-x,player.pos.z-z);if(d<bestD&&player.pos.y<box.max.y+.2){best={box,d};bestD=d}}return best}
-$('play').onclick=()=>{$('start').style.display='none';renderer.domElement.requestPointerLock();toast('Distrito Centro cargado. ¡Bienvenido!')};
+$('play').onclick=()=>{$('start').style.display='none';if(!isMobile)renderer.domElement.requestPointerLock();toast('Distrito Centro cargado. ¡Bienvenido!')};
 
 const clock=new THREE.Clock();let frames=0,last=performance.now();
 
