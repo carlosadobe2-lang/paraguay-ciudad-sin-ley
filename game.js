@@ -1283,9 +1283,9 @@ loadPeople();
 function playerArmChain(side){
  const prefix=side==='L'?'Left':'Right',model=playerAvatar.userData.model;
  if(!model)return [null,null,null];
- return [findBone(model,prefix+'Arm')||findBone(model,prefix+'UpArm')||findBone(model,prefix+'Shoulder'),
-         findBone(model,prefix+'ForeArm')||findBone(model,prefix+'LowerArm'),
-         findBone(model,prefix+'Hand')];
+ return [findBone(model,side+' UpperArm')||findBone(model,side+' Arm')||findBone(model,prefix+'Arm')||findBone(model,prefix+'UpArm')||findBone(model,prefix+'Shoulder'),
+         findBone(model,side+' Forearm')||findBone(model,side+' LowerArm')||findBone(model,prefix+'ForeArm')||findBone(model,prefix+'LowerArm'),
+         findBone(model,side+' Hand')||findBone(model,prefix+'Hand')];
 }
 function updatePlayerWeaponPose(dt){
  if(!playerAvatar.userData.human)return;
@@ -1295,8 +1295,8 @@ function updatePlayerWeaponPose(dt){
  if(player.crouching){
   for(const side of ['L','R']){
    const prefix=side==='L'?'Left':'Right';
-   const thigh=findBone(u.model,prefix+'UpLeg')||findBone(u.model,prefix+'Thigh');
-   const calf=findBone(u.model,prefix+'Leg')||findBone(u.model,prefix+'Calf');
+   const thigh=findBone(u.model,side+' Thigh')||findBone(u.model,prefix+'UpLeg')||findBone(u.model,prefix+'Thigh');
+   const calf=findBone(u.model,side+' Calf')||findBone(u.model,prefix+'Leg')||findBone(u.model,prefix+'Calf');
    const foot=findBone(u.model,prefix+'Foot');
    if(thigh&&calf)aimBone(thigh,calf,down.clone().addScaledVector(forward,.28).normalize(),.72);
    if(calf&&foot)aimBone(calf,foot,down.clone().addScaledVector(forward,.42).normalize(),.78);
