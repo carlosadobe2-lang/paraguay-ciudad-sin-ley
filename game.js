@@ -3,6 +3,11 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
 import { mergeGeometries } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinned } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 import { RGBELoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/RGBELoader.js';
+import { EffectComposer } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/OutputPass.js';
+import { Reflector } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/objects/Reflector.js';
 import RAPIER from 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.17.3/rapier.es.js';
 await RAPIER.init();
 const physicsWorld = new RAPIER.World({x:0,y:-9.81,z:0});
@@ -35,6 +40,14 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 renderer.useLegacyLights = false;
 document.body.appendChild(renderer.domElement);
+// Premium post-processing is enabled only on high-tier desktop GPUs.
+let composer=null;
+if(highTier){
+ composer=new EffectComposer(renderer);
+ composer.addPass(new RenderPass(scene,camera));
+ const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.42,.28,.86);
+ composer.addPass(bloom);composer.addPass(new OutputPass());
+}
 // CC0 outdoor HDRI drives physically based reflections and natural ambient illumination.
 const pmremGenerator=new THREE.PMREMGenerator(renderer);
 pmremGenerator.compileEquirectangularShader();
@@ -690,11 +703,17 @@ heritageLandmark('PANTEÓN NACIONAL',22,-66,18,11,13,heritageMat,'pantheon');
 heritageLandmark('EL CABILDO',-22,66,22,9,12,terracottaMat);
 heritageLandmark('ANTIGUA ESTACIÓN',22,66,25,8,13,heritageMat);
 // Wide Paraguay River horizon and Costanera promenade, lamps, benches and palms.
-const river=new THREE.Mesh(new THREE.PlaneGeometry(650,110),riverMat);river.rotation.x=-Math.PI/2;river.position.set(0,-.18,-270);world.add(river);
+// Real planar water reflection on capable GPUs; a cheap PBR water surface is the fallback.
+let river;
+if(highTier){
+ river=new Reflector(new THREE.PlaneGeometry(650,110),{clipBias:.002,textureWidth:1024,textureHeight:512,color:0x536f78});
+ river.rotation.x=-Math.PI/2;river.position.set(0,-.17,-270);river.material.transparent=true;river.material.opacity=.86;
+}else{river=new THREE.Mesh(new THREE.PlaneGeometry(650,110),riverMat);river.rotation.x=-Math.PI/2;river.position.set(0,-.18,-270);}
+world.add(river);
 cube(world,0,.08,-211,650,.22,15,mats.sidewalk,false,true);
 for(let x=-300;x<=300;x+=18){
  cube(world,x,.32,-217,3.4,.13,.55,heritageMat,false);
- if(x%36===0){cylinder(world,x,3,-224,.1,.1,5.6,poleMat,8);const lamp=new THREE.Mesh(new THREE.SphereGeometry(.2,12,8),new THREE.MeshBasicMaterial({color:0xffdda0}));lamp.position.set(x,5.9,-224);world.add(lamp);}
+ if(x%36===0){cylinder(world,x,3,-224,.1,.1,5.6,poleMat,8);const lamp=new THREE.Mesh(new THREE.SphereGeometry(.2,12,8),new THREE.MeshBasicMaterial({color:0xffdda0}));lamp.position.set(x,5.9,-224);world.add(lamp);if(highTier){const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.08,.72,8,10,1,true),new THREE.MeshBasicMaterial({color:0xffd99a,transparent:true,opacity:.055,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));shaft.position.set(x,2,-224);shaft.renderOrder=2;world.add(shaft);}}
 }
 for(let x=-270;x<=270;x+=45){cube(world,x,.42,-194,3.4,.7,.55,mats.rust);
  const palm=cylinder(world,x+12,3,-224,.22,.28,6,mats.trunk,9);
@@ -1323,7 +1342,7 @@ function animate(){
  if(Math.abs(renderer.getPixelRatio()-adaptivePixelRatio)>.03){renderer.setPixelRatio(adaptivePixelRatio);renderer.setSize(innerWidth,innerHeight,false);}
  frames=0;last=now;
 }
- renderer.render(scene,camera);
+ if(composer)composer.render();else renderer.render(scene,camera);
 }
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(adaptivePixelRatio)});
