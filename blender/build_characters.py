@@ -17,7 +17,8 @@ CLIPS = {
 
 def import_fbx(path):
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.fbx(filepath=path)
+    # Blender 5.x needs directory + files; older versions accept them too.
+    bpy.ops.import_scene.fbx(filepath=path, directory=os.path.dirname(path), files=[{'name': os.path.basename(path)}])
     return [o for o in bpy.data.objects if o not in before]
 
 def load_image(path, data=False):
@@ -57,9 +58,10 @@ def rebuild_material(mat, textures, tmp):
     base.image = image if cutout else as_jpeg(image, tmp, key + '_color')
     links.new(base.outputs['Color'], bsdf.inputs['Base Color'])
     if cutout:
-        links.new(base.outputs['Alpha'], bsdf.inputs['Alpha'])
-        mat.blend_method = 'CLIP'
-        mat.alpha_threshold = .4
+        clip = nodes.new('ShaderNodeMath')  # rounded alpha is exported as glTF alphaMode MASK
+        clip.operation = 'ROUND'
+        links.new(base.outputs['Alpha'], clip.inputs[0])
+        links.new(clip.outputs[0], bsdf.inputs['Alpha'])
         mat.use_backface_culling = False
     normal = os.path.join(textures, key + '_normal.tga')
     if os.path.isfile(normal) and not cutout:
@@ -69,14 +71,20 @@ def rebuild_material(mat, textures, tmp):
         links.new(tex.outputs['Color'], bump.inputs['Color'])
         links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
 
+def curve_sets(action):
+    """F-curve collections of an action, for both layered (Blender 4.4+) and legacy actions."""
+    if hasattr(action, 'layers') and len(action.layers):
+        return [bag.fcurves for layer in action.layers for strip in layer.strips for bag in strip.channelbags]
+    return [action.fcurves]
+
 def remove_root_motion(action):
     """The game moves the character itself, so strip the linear drift of every bone position."""
     start, end = action.frame_range
     if end <= start:
         return
-    for curve in list(action.fcurves):
+    for curves, curve in [(c, f) for c in curve_sets(action) for f in list(c)]:
         if not curve.data_path.startswith('pose.bones'):
-            action.fcurves.remove(curve)  # armature object transform
+            curves.remove(curve)  # armature object transform
             continue
         if not curve.data_path.endswith('location'):
             continue
@@ -113,7 +121,9 @@ for name, folder in AVATARS.items():
         remove_root_motion(action)
         track = armature.animation_data.nla_tracks.new()
         track.name = clip
-        track.strips.new(clip, int(action.frame_range[0]), action)
+        strip = track.strips.new(clip, int(action.frame_range[0]), action)
+        if getattr(action, 'slots', None):
+            strip.action_slot = action.slots[0]
         track.mute = False
     target = os.path.join(out, name + '.glb')
     bpy.ops.export_scene.gltf(filepath=target, export_format='GLB', export_animations=True,
