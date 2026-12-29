@@ -8,16 +8,15 @@ work="$(mktemp -d)"
 mkdir -p assets/hdri assets/textures/{asphalt,concrete,plaster,bricks} assets/characters
 curl() { command curl --connect-timeout 20 --max-time 240 "$@"; }
 curl -fsSL --retry 3 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloppenheim_06_puresky_1k.hdr' -o assets/hdri/kloppenheim_06_puresky_1k.hdr || echo 'WARNING no HDRI'
-ambient_down=
 for set in asphalt:Asphalt033:asphalt_02 concrete:Concrete046:concrete_floor_02 plaster:Plaster001:painted_plaster_wall bricks:Bricks097:red_brick_03; do
   IFS=: read -r dir ambient haven <<<"$set"
-  if [ -z "$ambient_down" ] && curl -fsSL "https://ambientcg.com/get?file=${ambient}_1K-JPG.zip" -o "$work/$dir.zip"; then
-    unzip -oq "$work/$dir.zip" -d "assets/textures/$dir"; echo "TEXTURE_OK $dir ambientCG"
+  if curl -fsSL "https://ambientcg.com/get?file=${ambient}_2K-JPG.zip" -o "$work/$dir.zip"; then
+    unzip -oq "$work/$dir.zip" -d "assets/textures/$dir"; echo "TEXTURE_OK $dir ambientCG 2K"
   else
-    ambient_down=1
+    echo "WARNING ambientCG unavailable for $dir; trying Poly Haven 1K"
     for pair in diff:Color nor_gl:NormalGL rough:Roughness; do
       curl -fsSL --retry 2 "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/$haven/${haven}_${pair%:*}_1k.jpg" \
-        -o "assets/textures/$dir/${ambient}_1K-JPG_${pair#*:}.jpg" && echo "TEXTURE_OK $dir ${pair#*:} PolyHaven" || echo "WARNING no texture $dir ${pair#*:}"
+        -o "assets/textures/$dir/${ambient}_2K-JPG_${pair#*:}.jpg" && echo "TEXTURE_OK $dir ${pair#*:} PolyHaven" || echo "WARNING no texture $dir ${pair#*:}"
     done
   fi
 done
