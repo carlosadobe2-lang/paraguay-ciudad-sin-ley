@@ -6,4 +6,4 @@
 #vehicle-hud strong{font-size:25px;color:#f0c56c;margin:0 5px;font-variant-numeric:tabular-nums}
 #vehicle-hud small{font-size:9px;color:#c9c2b2}
 
-#minimap{position:fixed;left:22px;top:105px;width:150px;height:150px;z-index:3;pointer-events:none;filter:drop-shadow(0 3px 10px #0008)}@media(max-width:760px){#minimap{top:155px;left:12px;width:112px;height:112px}.stats{max-width:90vw}}
+#minimap{position:fixed;left:22px;top:105px;width:150px;height:150px;z-index:3;pointer-events:none;filter:drop-shadow(0 3px 10px #0008)}@media(max-width:760px){#minimap{top:155px;left:12px;width:112px;height:112px}.stats{max-width:90vw}}\n#wanted-level{letter-spacing:2px;color:#f0b84a;text-shadow:0 0 8px #c54b36}.stats span{white-space:nowrap}
