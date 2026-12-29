@@ -38,6 +38,18 @@ for slug in black-sedan-car green-sedan-car blue-sedan-car burgundy-sedan-car be
   if [ -f "$out" ] && [ "$(head -c 4 "$out")" = glTF ]; then python3 tools/inspect_glb.py "$out"; else echo "GLB missing $slug"; rm -f "$out"; fi
 done
 
+# CC0 Mint models: realistic city fauna and street furniture (optional downloads).
+# Missing assets never block the build; the game keeps its procedural environment.
+for slug in golden-retriever-dog tabby-cat pigeon wooden-park-bench victorian-street-lamp; do
+  out="assets/models/$slug.glb"
+  [ -s "$out" ] || curl -fsSL --retry 2 "https://mint.gg/free-3d-models/download/$slug.glb" -o "$out" || true
+  if [ -s "$out" ] && [ "$(head -c 4 "$out")" = glTF ]; then
+    python3 tools/inspect_glb.py "$out" || { echo "WARNING invalid optional model $slug"; rm -f "$out"; }
+  else
+    echo "OPTIONAL_MODEL_MISSING $slug"; rm -f "$out"
+  fi
+done
+
 # MIT: Microsoft Rocketbox avatars, pinned to one commit
 rb="$work/rocketbox"
 git clone -q --filter=blob:none --no-checkout https://github.com/microsoft/Microsoft-Rocketbox "$rb"
