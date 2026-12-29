@@ -57,7 +57,7 @@ done
 rb="$work/rocketbox"
 git clone -q --filter=blob:none --no-checkout https://github.com/microsoft/Microsoft-Rocketbox "$rb"
 paths=('/LICENSE.md')
-for a in Adults/Male_Adult_0{1..5} Adults/Female_Adult_0{1..5} Adults/Female_Adult_15 Professions/Police_Male_01; do
+for a in Adults/Male_Adult_01 Adults/Female_Adult_15 Professions/Police_Male_01; do
   paths+=("/Assets/Avatars/$a/Export/${a##*/}.fbx" "/Assets/Avatars/$a/Textures/*_color.tga" "/Assets/Avatars/$a/Textures/*_normal.tga")
 done
 for g in m f; do
