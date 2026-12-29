@@ -84,7 +84,15 @@ download_cc0_character() {
       echo "WARNING LOD optimization failed for $slug; retaining original CC0 GLB"
       rm -f "$optimized"
     fi
-    python3 tools/inspect_glb.py "$out" && echo "CC0_CHARACTER_OK $slug"
+    # Grab3D base rigs currently provide walk/run only; the game requires
+    # idle/walk/run/talk. Keep Rocketbox as the complete fallback instead of
+    # letting an optional CC0 model abort the entire Pages deployment.
+    if python3 tools/inspect_glb.py "$out"; then
+      echo "CC0_CHARACTER_OK $slug"
+    else
+      echo "WARNING incomplete CC0 animation set for $slug; using Rocketbox fallback"
+      rm -f "$out"
+    fi
   else
     echo "WARNING CC0 character unavailable: $slug; using MIT Rocketbox fallback"
     rm -f "$out"
