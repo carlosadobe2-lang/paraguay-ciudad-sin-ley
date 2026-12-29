@@ -17,18 +17,19 @@ const $ = id => document.getElementById(id);
 const streetAssetLoader = new GLTFLoader();
 const isMobile = matchMedia('(max-width: 760px)').matches || matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 const quality = isMobile ? 'balanced' : 'high';
-let adaptivePixelRatio=Math.min(devicePixelRatio,isMobile?1.25:1.75);
+const highTier=!isMobile&&(navigator.hardwareConcurrency||4)>=8&&(navigator.deviceMemory||8)>=8;
+let adaptivePixelRatio=Math.min(devicePixelRatio,isMobile?.85:1.25);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xa8c0c8);
 scene.fog = new THREE.FogExp2(0xa8c0c8, 0.00165);
 const camera = new THREE.PerspectiveCamera(66, innerWidth/innerHeight, .1, 1200);
 const cameraRaycaster=new THREE.Raycaster();
-const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+const renderer = new THREE.WebGLRenderer({antialias:!isMobile, powerPreference:'high-performance',stencil:false});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(adaptivePixelRatio);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = highTier;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
@@ -44,7 +45,7 @@ new RGBELoader().load('./assets/hdri/kloppenheim_06_puresky_1k.hdr',hdr=>{
 },undefined,error=>console.warn('HDRI opcional no disponible; se mantiene iluminación local.',error));
 
 $('quality').textContent = 'ADAPTIVE';
-const maxAniso = renderer.capabilities.getMaxAnisotropy();
+const maxAniso = Math.min(4,renderer.capabilities.getMaxAnisotropy());
 
 function proceduralMaps(kind, size=512) {
   const c=document.createElement('canvas'); c.width=c.height=size;
@@ -112,8 +113,8 @@ applyPBRSet(mats.concrete,'./assets/textures/concrete/Concrete046_1K-JPG',3,3);
 
 scene.add(new THREE.HemisphereLight(0xdceeff,0x63503b,1.75));
 const sun=new THREE.DirectionalLight(0xffd6a0,3.2);
-sun.position.set(-95,125,70);sun.castShadow=true;
-sun.shadow.mapSize.set(isMobile?1024:2048,isMobile?1024:2048);
+sun.position.set(-95,125,70);sun.castShadow=highTier;
+sun.shadow.mapSize.set(1024,1024);
 sun.shadow.camera.left=-105;sun.shadow.camera.right=105;sun.shadow.camera.top=105;sun.shadow.camera.bottom=-105;
 sun.shadow.bias=-.00025;sun.shadow.normalBias=.025;scene.add(sun);
 const fill=new THREE.DirectionalLight(0x9abbd2,.55);fill.position.set(80,35,-80);scene.add(fill);
@@ -160,7 +161,18 @@ const signs=[
 const facadeColors=[0xc5a17b,0xd8cdb4,0xb96d50,0x9caeaa,0xe1d6bd,0x8b988a,0xd2b49a,0xa8a08b];
 const facadeMats=facadeColors.map((c,i)=>new THREE.MeshStandardMaterial({color:c,roughness:.92}));
 // CC0 plaster and photographed brick PBR maps add real surface response to the facades.
-facadeMats.forEach((material,i)=>applyPBRSet(material,i%4===0?'./assets/textures/bricks/Bricks097_1K-JPG':'./assets/textures/plaster/Plaster001_1K-JPG',i%4===0?1.4:2.5,i%4===0?1.2:2.5));
+// Reutiliza dos juegos de mapas PBR en lugar de descargar 24 texturas duplicadas.
+const facadeTextureSets=new Map();
+facadeMats.forEach((material,i)=>{
+ const key=i%4===0?'brick':'plaster';
+ const base=key==='brick'?'./assets/textures/bricks/Bricks097_1K-JPG':'./assets/textures/plaster/Plaster001_1K-JPG';
+ if(!facadeTextureSets.has(key)){
+  const repeat=key==='brick'?1.4:2.5;
+  const make=(suffix,color=false)=>{const t=pbrTextureLoader.load(base+suffix);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeat,repeat);t.anisotropy=maxAniso;if(color)t.colorSpace=THREE.SRGBColorSpace;return t;};
+  facadeTextureSets.set(key,{map:make('_Color.jpg',true),normalMap:make('_NormalGL.jpg'),roughnessMap:make('_Roughness.jpg')});
+ }
+ Object.assign(material,facadeTextureSets.get(key));material.needsUpdate=true;
+});
 const windowMat=mats.glass;
 const balconyMat=new THREE.MeshStandardMaterial({color:0x343b39,metalness:.65,roughness:.6});
 const buildingGroups=[];
@@ -272,7 +284,7 @@ async function loadAsuncionFootprints(){
   const facadeBatches=new Map();
   const windowInstances=[],frameInstances=[],balconyInstances=[],tankInstances=[];
   const palette=facadeMats;
-  let count=0,validFootprints=0;
+  let count=0,validFootprints=0,processedPolygons=0;
   const project=(coord)=>({
    x:(coord[0]+57.6359)*111320*Math.cos(-25.2867*Math.PI/180),
    z:-(coord[1]+25.2867)*111320
@@ -286,7 +298,9 @@ async function loadAsuncionFootprints(){
    const polys=geom.type==='Polygon'?[geom.coordinates]:geom.type==='MultiPolygon'?geom.coordinates:[];
    for(const poly of polys){
     if(!poly[0]||poly[0].length<4)continue;
-    const points=poly[0].slice(0,-1).map(project);
+    let points=poly[0].slice(0,-1).map(project);
+    // Simplifica anillos densos de OSM para no crear miles de vértices inútiles.
+    if(points.length>18){const stride=Math.ceil(points.length/18);points=points.filter((p,i)=>i%stride===0);}
     if(points.length<3)continue;
     const xs=points.map(p=>p.x),zs=points.map(p=>p.z);
     const minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs);
@@ -313,12 +327,12 @@ async function loadAsuncionFootprints(){
     world.add(climbProxy);buildingGroups.push(climbProxy);
     // Window placement follows each measured exterior wall, rather than a generic box facade.
     const signedArea=points.reduce((sum,p,i)=>sum+p.x*points[(i+1)%points.length].z-points[(i+1)%points.length].x*p.z,0);
-    const floors=Math.max(1,Math.min(levels,Math.floor((height-1.4)/2.85)));
+    const floors=Math.max(1,Math.min(levels,4,Math.floor((height-1.4)/2.85)));
     for(let i=0;i<points.length;i++){
      const a=points[i],b=points[(i+1)%points.length],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
      if(len<3.4)continue;
      const angle=-Math.atan2(dz,dx),outward=signedArea>=0?-1:1;
-     const n=Math.max(1,Math.floor((len-1.2)/2.65));
+     const n=Math.min(5,Math.max(1,Math.floor((len-1.2)/4.0)));
      for(let col=0;col<n;col++){
       const t=(col+.5)/n,mx=a.x+dx*t,mz=a.z+dz*t;
       for(let floor=0;floor<floors;floor++){
@@ -329,7 +343,7 @@ async function loadAsuncionFootprints(){
        // Thin concrete lintel/sill and occasional balcony give the elevations depth.
        addInstance(frameInstances,mx+ox,wy+.77,mz+oz,1.3,.12,.2,angle);
        addInstance(frameInstances,mx+ox,wy-.77,mz+oz,1.3,.12,.2,angle);
-       if(floor>0&&((col+floor+count)%4===0)){
+       if(floor>0&&((col+floor+count)%7===0)){
         addInstance(balconyInstances,mx+ox*2,wy-.95,mz+oz*2,1.55,.13,.72,angle);
        }
       }
@@ -340,20 +354,24 @@ async function loadAsuncionFootprints(){
      const tx=cx+Math.min(width*.22,2.2),tz=cz-Math.min(depth*.18,1.8);
      addInstance(tankInstances,tx,height+.75,tz,1.05,1.5,1.05,0);
     }
-    count++;validFootprints++;
+    count++;validFootprints++;processedPolygons++;
+    // Construcción por tandas: evita congelar el navegador mientras se crea la ciudad.
+    if(processedPolygons%18===0)await new Promise(resolve=>requestAnimationFrame(resolve));
+    if(validFootprints>=360)break;
    }
+   if(validFootprints>=360)break;
   }
-  // Merge the architecture by PBR material: hundreds of real footprints, few draw calls.
+  // Merge the architecture by PBR material: few draw calls.
   for(const [index,geometries] of facadeBatches){
    const merged=mergeGeometries(geometries,false);
    geometries.forEach(g=>g.dispose());
-   if(merged){merged.computeVertexNormals();const mesh=new THREE.Mesh(merged,palette[index]);mesh.castShadow=true;mesh.receiveShadow=true;world.add(mesh);}
+   if(merged){merged.computeVertexNormals();const mesh=new THREE.Mesh(merged,palette[index]);mesh.castShadow=highTier;mesh.receiveShadow=false;world.add(mesh);}
   }
   const createInstanced=(geometry,material,matrices,cast=true)=>{
    if(!matrices.length)return;
    const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);
    matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));
-   mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=cast;mesh.receiveShadow=true;world.add(mesh);
+   mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=highTier&&cast;mesh.receiveShadow=false;world.add(mesh);
   };
   createInstanced(new THREE.BoxGeometry(1,1,1),windowMat,windowInstances,false);
   createInstanced(new THREE.BoxGeometry(1,1,1),mats.white,frameInstances,true);
@@ -396,7 +414,7 @@ function instancedTrees(count){
   dummy.position.set(x,2.1,z);dummy.updateMatrix();trunks.setMatrixAt(used,dummy.matrix);
   dummy.position.set(x,5.1,z);dummy.scale.set(.85+Math.random()*.45,1.1+Math.random()*.5,.85+Math.random()*.45);dummy.updateMatrix();crowns.setMatrixAt(used,dummy.matrix);used++;
  }
- trunks.count=crowns.count=used;trunks.castShadow=true;crowns.castShadow=true;world.add(trunks,crowns);
+ trunks.count=crowns.count=used;trunks.castShadow=highTier;crowns.castShadow=false;world.add(trunks,crowns);
 }
 instancedTrees(isMobile?100:220);
 
@@ -438,7 +456,12 @@ for(let i=-3;i<=3;i++){
 const streetNames=['PALMA','ESTRELLA','OLIVA','INDEPENDENCIA NACIONAL','CHILE','ALBERDI','14 DE MAYO','15 DE AGOSTO','N.S. DE LA ASUNCIÓN','PARAGUAYO INDEPENDIENTE','COLÓN','AYOLAS','CERRO CORÁ','AZARA','ANTEQUERA','TACUARY'];
 function streetPlate(label){const c=document.createElement('canvas');c.width=512;c.height=112;const g=c.getContext('2d');g.fillStyle='#164d78';g.fillRect(0,0,512,112);g.strokeStyle='#e7edf0';g.lineWidth=7;g.strokeRect(4,4,504,104);g.fillStyle='#fff';g.font='bold 38px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(label,256,57,475);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshStandardMaterial({map:t,roughness:.7,metalness:.12,side:THREE.DoubleSide});}
 function cornerStreetSign(x,z,a,b){const g=new THREE.Group();g.position.set(x,0,z);world.add(g);cylinder(g,0,2.15,0,.075,.095,4.3,poleMat,8);cube(g,0,4.23,0,.12,.12,.12,mats.rust);const one=new THREE.Mesh(new THREE.PlaneGeometry(2.8,.62),streetPlate(a));one.position.set(1.42,3.83,0);one.rotation.y=Math.PI/2;g.add(one);const two=new THREE.Mesh(new THREE.PlaneGeometry(2.8,.62),streetPlate(b));two.position.set(0,3.25,1.42);g.add(two);}
-for(let ix=-4;ix<=4;ix++)for(let iz=-4;iz<=4;iz++){const n=(ix+4)*9+(iz+4);cornerStreetSign(ix*44+9,iz*44+9,streetNames[(n*2)%streetNames.length],streetNames[(n*2+1)%streetNames.length]);}
+// Menos carteles, materiales compartidos: mantiene identidad local sin cientos de draw calls.
+const streetPlateMaterials=new Map();
+const cachedStreetPlate=(label)=>{if(!streetPlateMaterials.has(label))streetPlateMaterials.set(label,streetPlate(label));return streetPlateMaterials.get(label);};
+const originalStreetPlate=streetPlate;
+streetPlate=(label)=>cachedStreetPlate(label);
+for(let ix=-2;ix<=2;ix++)for(let iz=-2;iz<=2;iz++){const n=(ix+2)*5+(iz+2);cornerStreetSign(ix*44+9,iz*44+9,streetNames[(n*2)%streetNames.length],streetNames[(n*2+1)%streetNames.length]);}
 
 // A few parked compact cars with colored bodywork and glass.
 function car(x,z,color,rot=0){
@@ -1211,13 +1234,13 @@ function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);
  frames++;const now=performance.now();if(now-last>1000){
  const currentFps=Math.round(frames*1000/(now-last));$('fps').textContent=currentFps;
- const cap=Math.min(devicePixelRatio,isMobile?1.25:1.75);
- if(currentFps<34)adaptivePixelRatio=Math.max(.75,adaptivePixelRatio-.18);
- else if(currentFps>54)adaptivePixelRatio=Math.min(cap,adaptivePixelRatio+.08);
+ const cap=Math.min(devicePixelRatio,isMobile?1.0:1.5);
+ if(currentFps<40)adaptivePixelRatio=Math.max(.65,adaptivePixelRatio-.15);
+ else if(currentFps>58)adaptivePixelRatio=Math.min(cap,adaptivePixelRatio+.04);
  if(Math.abs(renderer.getPixelRatio()-adaptivePixelRatio)>.03){renderer.setPixelRatio(adaptivePixelRatio);renderer.setSize(innerWidth,innerHeight,false);}
  frames=0;last=now;
 }
  renderer.render(scene,camera);
 }
 animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.25:1.75))});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.0:1.5))});
