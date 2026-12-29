@@ -510,7 +510,7 @@ function updateVehicle(dt){
  const yaw=Math.atan2(2*(r.w*r.y+r.x*r.z),1-2*(r.y*r.y+r.z*r.z));
  playerCar.root.position.set(p.x,p.y-.43,p.z);playerCar.root.rotation.y=yaw;
  const v=body.linvel(),signedSpeed=v.x*forward.x+v.z*forward.z;
- for(const wheel of playerCar.wheels){wheel.rotation.x=steer*.24;wheel.children[0].rotation.x+=signedSpeed*dt*2.5;wheel.children[1].rotation.x=wheel.children[0].rotation.x;}
+ for(let i=0;i<playerCar.wheels.length;i++){const wheel=playerCar.wheels[i];wheel.rotation.y=i>=2?steer*.24:0;wheel.children[0].rotation.x+=signedSpeed*dt*2.5;wheel.children[1].rotation.x=wheel.children[0].rotation.x;}
  player.pos.set(p.x,Math.max(0,p.y-.43),p.z);player.yaw=yaw;
  const camOffset=forward.clone().multiplyScalar(-8).add(new THREE.Vector3(0,4.1,0));
  const camTarget=new THREE.Vector3(p.x,p.y+.9,p.z),camDesired=new THREE.Vector3(p.x+camOffset.x,p.y+camOffset.y,p.z+camOffset.z);
