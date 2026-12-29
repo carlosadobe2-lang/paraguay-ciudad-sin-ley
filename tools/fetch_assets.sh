@@ -6,10 +6,20 @@ work="$(mktemp -d)"
 
 # CC0: HDRI from Poly Haven, PBR surfaces from ambientCG
 mkdir -p assets/hdri assets/textures/{asphalt,concrete,plaster,bricks} assets/characters
-curl -fL --retry 3 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloppenheim_06_puresky_1k.hdr' -o assets/hdri/kloppenheim_06_puresky_1k.hdr
-for pair in asphalt:Asphalt033 concrete:Concrete046 plaster:Plaster001 bricks:Bricks097; do
-  curl -fL --retry 3 "https://ambientcg.com/get?file=${pair#*:}_1K-JPG.zip" -o "$work/${pair%:*}.zip"
-  unzip -oq "$work/${pair%:*}.zip" -d "assets/textures/${pair%:*}"
+curl() { command curl --connect-timeout 20 --max-time 240 "$@"; }
+curl -fsSL --retry 3 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloppenheim_06_puresky_1k.hdr' -o assets/hdri/kloppenheim_06_puresky_1k.hdr || echo 'WARNING no HDRI'
+ambient_down=
+for set in asphalt:Asphalt033:asphalt_02 concrete:Concrete046:concrete_floor_02 plaster:Plaster001:painted_plaster_wall bricks:Bricks097:red_brick_03; do
+  IFS=: read -r dir ambient haven <<<"$set"
+  if [ -z "$ambient_down" ] && curl -fsSL "https://ambientcg.com/get?file=${ambient}_1K-JPG.zip" -o "$work/$dir.zip"; then
+    unzip -oq "$work/$dir.zip" -d "assets/textures/$dir"; echo "TEXTURE_OK $dir ambientCG"
+  else
+    ambient_down=1
+    for pair in diff:Color nor_gl:NormalGL rough:Roughness; do
+      curl -fsSL --retry 2 "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/$haven/${haven}_${pair%:*}_1k.jpg" \
+        -o "assets/textures/$dir/${ambient}_1K-JPG_${pair#*:}.jpg" && echo "TEXTURE_OK $dir ${pair#*:} PolyHaven" || echo "WARNING no texture $dir ${pair#*:}"
+    done
+  fi
 done
 
 # CC0 (mint.gg): vehicles and trees. Optional: the game has code-built fallbacks.
@@ -26,7 +36,7 @@ done
 rb="$work/rocketbox"
 git clone -q --filter=blob:none --no-checkout https://github.com/microsoft/Microsoft-Rocketbox "$rb"
 paths=('/LICENSE.md')
-for a in Adults/Male_Adult_0{1..5} Adults/Female_Adult_0{1..5} Professions/Police_Male_01; do
+for a in Adults/Male_Adult_0{1..5} Adults/Female_Adult_0{1..5} Adults/Female_Adult_15 Professions/Police_Male_01; do
   paths+=("/Assets/Avatars/$a/Export/${a##*/}.fbx" "/Assets/Avatars/$a/Textures/*_color.tga" "/Assets/Avatars/$a/Textures/*_normal.tga")
 done
 for g in m f; do

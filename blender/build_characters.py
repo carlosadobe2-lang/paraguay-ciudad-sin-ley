@@ -1,6 +1,7 @@
 # Converts Microsoft Rocketbox avatars (MIT) into browser-ready GLB files with animations.
 # Usage: blender --background --factory-startup --python-exit-code 1 --python blender/build_characters.py -- <rocketbox_dir> <out_dir>
-import bpy, os, sys, glob
+import bpy, os, sys
+import numpy as np
 
 src, out = sys.argv[sys.argv.index('--') + 1:][:2]
 os.makedirs(out, exist_ok=True)
@@ -8,6 +9,8 @@ os.makedirs(out, exist_ok=True)
 AVATARS = {f'male{i}': f'Adults/Male_Adult_{i:02d}' for i in range(1, 6)}
 AVATARS.update({f'female{i}': f'Adults/Female_Adult_{i:02d}' for i in range(1, 6)})
 AVATARS['police'] = 'Professions/Police_Male_01'
+AVATARS['female1'] = 'Adults/Female_Adult_15'  # vendor: blouse and black skirt
+PLAYER = 'male1'  # repainted: red / cream / navy hoodie and black shorts
 CLIPS = {
     'idle': 'all_animations_max_motextr_static/{g}_idle_neutral_01',
     'walk': 'all_animations_max_motextr_xy/{g}_walk_neutral',
@@ -74,6 +77,64 @@ def rebuild_material(mat, textures, tmp):
         links.new(tex.outputs['Color'], bump.inputs['Color'])
         links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
 
+def repaint_outfit(armature, meshes):
+    """Recolours the body texture: hoodie bands on torso and arms, black shorts to the knee."""
+    bone_z = lambda name: next((armature.matrix_world @ b.head_local).z for b in armature.data.bones if b.name.endswith(name))
+    hip, neck, knee = bone_z('Pelvis'), bone_z('Neck'), bone_z('L Calf')
+    done = 0
+    for mesh in meshes:
+        uv = mesh.data.uv_layers.active
+        if uv is None:
+            continue
+        for slot, material in enumerate(mesh.data.materials):
+            if 'body' not in material.name.lower():
+                continue
+            bsdf = next(n for n in material.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+            image = bsdf.inputs['Base Color'].links[0].from_node.image
+            w, h = image.size
+            pixels = np.empty(w * h * 4, dtype=np.float32)
+            image.pixels.foreach_get(pixels)
+            pixels = pixels.reshape(h, w, 4)
+            source = pixels.copy()
+            names = [g.name for g in mesh.vertex_groups]
+            mesh.data.calc_loop_triangles()
+            for tri in mesh.data.loop_triangles:
+                if tri.material_index != slot:
+                    continue
+                weights = {}
+                for vi in tri.vertices:
+                    for g in mesh.data.vertices[vi].groups:
+                        weights[names[g.group]] = weights.get(names[g.group], 0) + g.weight
+                bone = max(weights, key=weights.get) if weights else ''
+                z = sum((mesh.matrix_world @ mesh.data.vertices[vi].co).z for vi in tri.vertices) / 3
+                torso = any(k in bone for k in ('Spine', 'Clavicle', 'UpperArm', 'Forearm'))
+                if torso:
+                    t = (z - hip) / (neck - hip)
+                    colour = (.56, .09, .08) if t > .56 else (.83, .77, .64) if t > .30 else (.06, .09, .19)
+                elif any(k in bone for k in ('Pelvis', 'Thigh')) and z > knee + .02:
+                    colour = (.05, .05, .055)
+                else:
+                    continue
+                p = np.array([(uv.data[i].uv.x % 1 * w, uv.data[i].uv.y % 1 * h) for i in tri.loops])
+                x0, y0 = np.maximum(np.floor(p.min(axis=0)).astype(int) - 1, 0)
+                x1, y1 = np.minimum(np.ceil(p.max(axis=0)).astype(int) + 1, (w, h))
+                gx, gy = np.meshgrid(np.arange(x0, x1) + .5, np.arange(y0, y1) + .5)
+                (ax, ay), (bx, by), (cx, cy) = p
+                det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+                if abs(det) < 1e-9:
+                    continue
+                l1 = ((by - cy) * (gx - cx) + (cx - bx) * (gy - cy)) / det
+                l2 = ((cy - ay) * (gx - cx) + (ax - cx) * (gy - cy)) / det
+                inside = (l1 >= -.04) & (l2 >= -.04) & (1 - l1 - l2 >= -.04)
+                lum = source[y0:y1, x0:x1, :3].mean(axis=2)
+                shade = np.clip(.55 + lum * .7, .5, 1.15)[..., None]  # keep folds and seams
+                region = pixels[y0:y1, x0:x1, :3]
+                region[inside] = np.clip(shade * np.array(colour, dtype=np.float32), 0, 1)[inside]
+                done += 1
+            image.pixels.foreach_set(pixels.ravel())
+            image.pack()
+    print('OUTFIT_OK triangles', done)
+
 def curve_sets(action):
     """F-curve collections of an action, for both layered (Blender 4.4+) and legacy actions."""
     if hasattr(action, 'layers') and len(action.layers):
@@ -108,6 +169,8 @@ for name, folder in AVATARS.items():
     armature = next(o for o in objects if o.type == 'ARMATURE')
     for mat in list(bpy.data.materials):
         rebuild_material(mat, os.path.join(base, 'Textures'), tmp)
+    if name == PLAYER:
+        repaint_outfit(armature, [o for o in objects if o.type == 'MESH'])
     armature.animation_data_clear()
     armature.animation_data_create()
     gender = 'f' if name.startswith('female') else 'm'

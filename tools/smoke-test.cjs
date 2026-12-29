@@ -39,6 +39,7 @@ const { chromium } = require('playwright');
     await desktop.waitForTimeout(4000);
     require('fs').mkdirSync('screenshots', { recursive: true });
     await desktop.screenshot({ path: 'screenshots/inicio.png', timeout: 120000 });
+    console.log('WHEELS', await desktop.evaluate(() => JSON.stringify([window.__debug.playerCar, ...window.__debug.trafficCars].map(c => [c.wheels.filter(w => w.node).length, c.root.children.length]))));
     const report = await desktop.evaluate(() => {
       const { playerAvatar, npcActors, trafficCars, playerCar, player, THREE, skinnedBounds } = window.__debug;
       const person = actor => {
@@ -57,7 +58,7 @@ const { chromium } = require('playwright');
       return {
         player: person(playerAvatar), npcs: npcActors.map(person), playerY: +player.pos.y.toFixed(2),
         carY: +playerCar.root.position.y.toFixed(2),
-        axleAlongCar: [playerCar, ...trafficCars].flatMap(c => c.wheels.map(axle)).reduce((a, b) => Math.max(a, b), 0)
+        axleAlongCar: [playerCar, ...trafficCars].flatMap(c => c.wheels.filter(w => w.spin).map(axle)).reduce((a, b) => Math.max(a, b), 0)
       };
     });
     console.log('REPORT', JSON.stringify(report));
