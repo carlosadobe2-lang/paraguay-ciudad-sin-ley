@@ -355,6 +355,7 @@ const streetLampLights=[];
 const lampMetal=new THREE.MeshStandardMaterial({color:0x333b3b,metalness:.72,roughness:.48});
 const lampGlow=new THREE.MeshStandardMaterial({color:0xffd58b,emissive:0xffa83a,emissiveIntensity:1.6,roughness:.3});
 for(let i=-3;i<=3;i++){
+ if(isMobile&&Math.abs(i)%2===1)continue;
  for(const side of [-1,1]){
   const x=i*44,z=side*9.4;
   cylinder(world,x,3.1,z,.085,.11,6.2,lampMetal,8);
@@ -514,7 +515,7 @@ function updateVehicle(dt){
  const camTarget=new THREE.Vector3(p.x,p.y+.9,p.z),camDesired=new THREE.Vector3(p.x+camOffset.x,p.y+camOffset.y,p.z+camOffset.z);
  const camDir=camDesired.clone().sub(camTarget),camLen=camDir.length();camDir.normalize();
  camera.position.copy(camDesired);cameraRaycaster.set(camTarget,camDir);
- const camHits=cameraRaycaster.intersectObjects(buildingGroups.filter(b=>b.visible!==false),true);
+ const camHits=cameraRaycaster.intersectObjects(buildingGroups.filter(b=>b.visible!==false&&b.position.distanceToSquared(camTarget)<1600),true);
  if(camHits.length&&camHits[0].distance<camLen)camera.position.copy(camTarget).addScaledVector(camDir,Math.max(1,camHits[0].distance-.45));
  camera.lookAt(camTarget);
  playerCar.root.visible=true;
@@ -1076,7 +1077,7 @@ function update(dt){
  const move=new THREE.Vector3();
  if(keys.KeyW)move.add(f);if(keys.KeyS)move.sub(f);if(keys.KeyD)move.add(r);if(keys.KeyA)move.sub(r);
  if(move.lengthSq())move.normalize();
- const wall=nearestClimbable();player.climbing=!!(keys.KeyC&&wall);
+ const wall=keys.KeyC?nearestClimbable():null;player.climbing=!!wall;
  if(player.climbing){
   player.vel.y=0;player.grounded=false;
   player.pos.y=THREE.MathUtils.clamp(player.pos.y+((keys.KeyW?1:0)-(keys.KeyS?1:0))*3.2*dt,0,wall.box.max.y+.3);
