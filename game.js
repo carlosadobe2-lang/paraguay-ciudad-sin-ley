@@ -1,6 +1,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js';
+import { clone as cloneSkinned } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 import { RGBELoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/RGBELoader.js';
 import RAPIER from 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.17.3/rapier.es.js';
 await RAPIER.init();
@@ -725,7 +726,7 @@ function attachRealHuman(actor, template, animated=false, clips=[]) {
   for(const child of [...actor.children]) {
     if(child!==label) actor.remove(child);
   }
-  const model=template.clone(true);
+  const model=cloneSkinned(template);
   model.traverse(o=>{
     if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}
   });
@@ -789,7 +790,7 @@ function replaceWithReferenceModel(actor){
  for(const child of [...actor.children]){
   if(child!==label){actor.remove(child);child.traverse?.(o=>{if(o.geometry)o.geometry.dispose?.()});}
  }
- const model=referenceTemplate.clone(true);
+ const model=cloneSkinned(referenceTemplate);
  model.traverse(o=>{
   if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
    if(Array.isArray(o.material))o.material=o.material.map(m=>m.clone());
