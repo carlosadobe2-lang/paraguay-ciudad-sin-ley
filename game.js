@@ -205,18 +205,8 @@ function makeBuilding(x,z,seed){
  for(let yy=2.4;yy<h-1;yy+=3.2)cube(group,w/2+.04,yy,0,.1,1.15,1.25,windowMat,false);
  return group;
 }
-// Dense but varied block frontage.
-let seed=0;
-for(let gx=-4;gx<=4;gx++)for(let gz=-4;gz<=4;gz++){
- const bx=gx*44,bz=gz*44;
- if(Math.abs(bx)<24&&Math.abs(bz)<24)continue;
- const count=2+(seed%3);
- for(let k=0;k<count;k++){
-  const x=bx+(k-(count-1)/2)*9.5+(Math.random()-.5)*2;
-  const z=bz+(Math.random()-.5)*14;
-  makeBuilding(x,z,seed++);
- }
-}
+// Las fachadas principales se generan desde las huellas reales OSM.
+// El blockout aleatorio queda reservado únicamente como respaldo si falla la descarga.
 
 // Merge facade meshes by material to reduce thousands of draw calls while retaining
 // individual invisible building proxies for collision, climbing and camera obstruction.
@@ -277,37 +267,116 @@ async function loadAsuncionFootprints(){
   const response=await fetch('./data/asuncion-center.geojson',{cache:'force-cache'});
   if(!response.ok)throw new Error('OSM district data not published yet');
   const data=await response.json();if(!Array.isArray(data.features)||data.features.length<20)throw new Error('OSM district data is incomplete');
-  // Keep the detailed local facades visible. OSM footprints add measured collision/climb data,
-  // but their flat extrusions are not used as a visual replacement for authored architecture.
-  const palette=[0xc7aa88,0xd5c9b3,0xb87961,0xa6b4ad,0xd9d0bd,0x9b9b88,0xc3a48c];
-  let count=0;
-  const project=(coord)=>({x:(coord[0]+57.6359)*111320*Math.cos(-25.2867*Math.PI/180),z:-(coord[1]+25.2867)*111320});
+  // Construcción arquitectónica real a partir de los polígonos OSM: escala métrica,
+  // altura/plantas, fachadas PBR, huecos de ventanas, balcones y azoteas.
+  const facadeBatches=new Map();
+  const windowInstances=[],frameInstances=[],balconyInstances=[],tankInstances=[];
+  const palette=facadeMats;
+  let count=0,validFootprints=0;
+  const project=(coord)=>({
+   x:(coord[0]+57.6359)*111320*Math.cos(-25.2867*Math.PI/180),
+   z:-(coord[1]+25.2867)*111320
+  });
+  const dummy=new THREE.Object3D();
+  const addInstance=(list,x,y,z,sx,sy,sz,rotation=0)=>{
+   dummy.position.set(x,y,z);dummy.rotation.set(0,rotation,0);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();list.push(dummy.matrix.clone());
+  };
   for(const feature of data.features){
-   const geom=feature.geometry,polys=geom.type==='Polygon'?[geom.coordinates]:geom.type==='MultiPolygon'?geom.coordinates:[];
+   const geom=feature.geometry;
+   const polys=geom.type==='Polygon'?[geom.coordinates]:geom.type==='MultiPolygon'?geom.coordinates:[];
    for(const poly of polys){
     if(!poly[0]||poly[0].length<4)continue;
-    const points=poly[0].map(project);
-    const shape=new THREE.Shape();shape.moveTo(points[0].x, -points[0].z);
+    const points=poly[0].slice(0,-1).map(project);
+    if(points.length<3)continue;
+    const xs=points.map(p=>p.x),zs=points.map(p=>p.z);
+    const minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs);
+    const width=maxX-minX,depth=maxZ-minZ;
+    const area=Math.abs(points.reduce((sum,p,i)=>sum+p.x*points[(i+1)%points.length].z-points[(i+1)%points.length].x*p.z,0))/2;
+    if(width<2.2||depth<2.2||area<12||area>18000)continue;
+    const props=feature.properties||{};
+    const levels=THREE.MathUtils.clamp(Number(props.levels)||Math.round((Number(props.height)||6.2)/3.1),1,14);
+    const height=THREE.MathUtils.clamp(Number(props.height)||levels*3.1,3.1,44);
+    const shape=new THREE.Shape();
+    shape.moveTo(points[0].x,-points[0].z);
     for(let i=1;i<points.length;i++)shape.lineTo(points[i].x,-points[i].z);
     shape.closePath();
-    const height=THREE.MathUtils.clamp(Number(feature.properties?.height)||6.2,2.8,42);
-    const geo=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);geo.computeVertexNormals();
-    // Footprint retained for collision and traversal; facade visuals stay on the detailed local blockout.
-    const xs=points.map(p=>p.x),zs=points.map(p=>p.z),minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs);
-    const width=maxX-minX,depth=maxZ-minZ;
-    if(width>.8&&depth>.8){
-     const cx=(minX+maxX)/2,cz=(minZ+maxZ)/2;
-     const body=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx,height/2,cz));
-     physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(width/2,height/2,depth/2),body);
-     const climbProxy=new THREE.Mesh(boxGeo,new THREE.MeshBasicMaterial());
-     climbProxy.position.set(cx,height/2,cz);climbProxy.scale.set(width,height,depth);climbProxy.visible=false;
-     world.add(climbProxy);buildingGroups.push(climbProxy);
+    const geo=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1,steps:1});
+    geo.rotateX(-Math.PI/2);geo.computeVertexNormals();
+    const matIndex=(count*7+Math.round(area))%palette.length;
+    if(!facadeBatches.has(matIndex))facadeBatches.set(matIndex,[]);
+    facadeBatches.get(matIndex).push(geo);
+    const cx=(minX+maxX)/2,cz=(minZ+maxZ)/2;
+    const body=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx,height/2,cz));
+    physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(width/2,height/2,depth/2),body);
+    const climbProxy=new THREE.Mesh(boxGeo,new THREE.MeshBasicMaterial({visible:false}));
+    climbProxy.position.set(cx,height/2,cz);climbProxy.scale.set(width,height,depth);climbProxy.visible=false;
+    world.add(climbProxy);buildingGroups.push(climbProxy);
+    // Window placement follows each measured exterior wall, rather than a generic box facade.
+    const signedArea=points.reduce((sum,p,i)=>sum+p.x*points[(i+1)%points.length].z-points[(i+1)%points.length].x*p.z,0);
+    const floors=Math.max(1,Math.min(levels,Math.floor((height-1.4)/2.85)));
+    for(let i=0;i<points.length;i++){
+     const a=points[i],b=points[(i+1)%points.length],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+     if(len<3.4)continue;
+     const angle=-Math.atan2(dz,dx),outward=signedArea>=0?-1:1;
+     const n=Math.max(1,Math.floor((len-1.2)/2.65));
+     for(let col=0;col<n;col++){
+      const t=(col+.5)/n,mx=a.x+dx*t,mz=a.z+dz*t;
+      for(let floor=0;floor<floors;floor++){
+       const wy=1.55+floor*2.85;
+       if(wy+1.05>height-.25)continue;
+       const ox=Math.sin(angle)*.13*outward,oz=Math.cos(angle)*.13*outward;
+       addInstance(windowInstances,mx+ox,wy,mz+oz,1.12,1.42,.12,angle);
+       // Thin concrete lintel/sill and occasional balcony give the elevations depth.
+       addInstance(frameInstances,mx+ox,wy+.77,mz+oz,1.3,.12,.2,angle);
+       addInstance(frameInstances,mx+ox,wy-.77,mz+oz,1.3,.12,.2,angle);
+       if(floor>0&&((col+floor+count)%4===0)){
+        addInstance(balconyInstances,mx+ox*2,wy-.95,mz+oz*2,1.55,.13,.72,angle);
+       }
+      }
+     }
     }
-    count++;
+    // Paraguayan rooftops: parapet, water tanks and small service equipment.
+    if(count%4===0){
+     const tx=cx+Math.min(width*.22,2.2),tz=cz-Math.min(depth*.18,1.8);
+     addInstance(tankInstances,tx,height+.75,tz,1.05,1.5,1.05,0);
+    }
+    count++;validFootprints++;
    }
   }
+  // Merge the architecture by PBR material: hundreds of real footprints, few draw calls.
+  for(const [index,geometries] of facadeBatches){
+   const merged=mergeGeometries(geometries,false);
+   geometries.forEach(g=>g.dispose());
+   if(merged){merged.computeVertexNormals();const mesh=new THREE.Mesh(merged,palette[index]);mesh.castShadow=true;mesh.receiveShadow=true;world.add(mesh);}
+  }
+  const createInstanced=(geometry,material,matrices,cast=true)=>{
+   if(!matrices.length)return;
+   const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);
+   matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));
+   mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=cast;mesh.receiveShadow=true;world.add(mesh);
+  };
+  createInstanced(new THREE.BoxGeometry(1,1,1),windowMat,windowInstances,false);
+  createInstanced(new THREE.BoxGeometry(1,1,1),mats.white,frameInstances,true);
+  createInstanced(new THREE.BoxGeometry(1,1,1),balconyMat,balconyInstances,true);
+  createInstanced(new THREE.CylinderGeometry(.5,.5,1,12),mats.dark,tankInstances,true);
+  if(validFootprints<20)throw new Error('No se encontraron huellas válidas para construir fachadas');
+  console.info('Arquitectura OSM renderizada:',validFootprints,'edificios; ventanas:',windowInstances.length);
   $('toast').textContent='Asunción real: '+count+' edificios OSM cargados';$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),3000);
- }catch(error){console.warn('Se conserva el blockout local:',error)}
+ }catch(error){
+  console.warn('No se pudieron cargar edificios OSM; se activa el blockout de respaldo:',error);
+  let fallbackSeed=0;
+  for(let gx=-4;gx<=4;gx++)for(let gz=-4;gz<=4;gz++){
+   const bx=gx*44,bz=gz*44;if(Math.abs(bx)<24&&Math.abs(bz)<24)continue;
+   const count=2+(fallbackSeed%3);
+   for(let k=0;k<count;k++)makeBuilding(bx+(k-(count-1)/2)*9.5,bz+(Math.random()-.5)*14,fallbackSeed++);
+  }
+  optimizeBuildingMeshes();
+  for(const building of buildingGroups){
+   const dims=building.userData.dimensions;if(!dims)continue;
+   const body=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(building.position.x,dims.h/2,building.position.z));
+   physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(dims.w/2,dims.h/2,dims.d/2),body);
+  }
+ }
 }
 loadAsuncionFootprints();
 
