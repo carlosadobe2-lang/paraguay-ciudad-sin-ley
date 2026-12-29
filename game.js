@@ -396,6 +396,27 @@ const treeSpots=TREE_TYPES.map(()=>[]);
 }
 const modelLoader=new GLTFLoader();
 const loadModel=slug=>new Promise(resolve=>modelLoader.load('./assets/models/'+slug+'.glb',g=>resolve(g.scene),undefined,()=>{console.warn('Modelo no disponible:',slug);resolve(null);}));
+
+// Real CC0 street architecture: selected block buildings use detailed textured
+// GLBs while the original collision boxes and procedural storefront gameplay stay intact.
+(async()=>{
+ const sources=await Promise.all(['realistic-city-building','apartment-building','brick-apartment-building'].map(loadModel));
+ const available=sources.filter(Boolean);
+ if(!available.length){console.warn('Edificios CC0 no disponibles; se conserva la arquitectura procedural.');return;}
+ const candidates=buildingGroups.filter((b,i)=>i%5===2&&b.userData.dimensions.h>=5.5);
+ candidates.forEach((building,index)=>{
+  const source=available[index%available.length],model=source.clone(true);
+  model.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3());
+  const {w,h,d}=building.userData.dimensions;
+  const scale=Math.min(h/Math.max(size.y,.01),w/Math.max(size.x,.01),d/Math.max(size.z,.01))*1.02;
+  model.scale.setScalar(scale);
+  model.position.set(-((box.min.x+box.max.x)/2)*scale,-box.min.y*scale,-((box.min.z+box.max.z)/2)*scale);
+  model.traverse(o=>{if(o.isMesh){o.castShadow=highTier;o.receiveShadow=true;}});
+  building.add(model);
+ });
+ console.info('CC0_BUILDINGS_READY',candidates.length);
+})();
 const leafFallback=new THREE.IcosahedronGeometry(1.8,1);
 TREE_TYPES.forEach(async([slug,height],type)=>{
  const spots=treeSpots[type];
@@ -578,8 +599,11 @@ function buildBus(line,color){
 }
 // Replace the code-built body with the CC0 model once it has downloaded.
 const vehicleModels=new Map();
+const fetchVehicleModel=slug=>new Promise(resolve=>new GLTFLoader().load('./assets/models/'+slug+'.glb',g=>resolve(g.scene),undefined,()=>resolve(null)));
 function dressVehicle(v,slug,line){
- if(!vehicleModels.has(slug))vehicleModels.set(slug,new Promise(resolve=>new GLTFLoader().load('./assets/models/'+slug+'.glb',g=>resolve(g.scene),undefined,()=>resolve(null))));
+ if(!vehicleModels.has(slug))vehicleModels.set(slug,(async()=>{
+  return await fetchVehicleModel(slug)||await fetchVehicleModel('realistic-modern-car')||await fetchVehicleModel('black-car');
+ })());
  vehicleModels.get(slug).then(source=>{
   if(!source)return;
   const model=source.clone(true),holder=new THREE.Group();holder.add(model);
@@ -1194,14 +1218,17 @@ function apron(){
 }
 let policeModel=null;
 async function loadPeople(){
- // CC0 high-detail Blender-ready humans take priority; Rocketbox remains a safe fallback.
- const [cc0Male,cc0Female,cc0Casual]=await Promise.all([
-  loadGLB('cc0-male'),loadGLB('cc0-female'),loadGLB('cc0-casual-male')
- ]);
- const legacyMales=(await Promise.all([1,2,3,4,5].map(i=>loadGLB('male'+i)))).filter(Boolean);
- const legacyFemales=(await Promise.all([1,2,3,4,5].map(i=>loadGLB('female'+i)))).filter(Boolean);
- const males=[cc0Male,cc0Casual,...legacyMales].filter(Boolean);
- const females=[cc0Female,...legacyFemales].filter(Boolean);
+ // Load the two high-detail CC0 rigged humans first; only fetch the heavier MIT
+ // fallback crowd if a CC0 model is unavailable.
+ const [cc0Male,cc0Female]=await Promise.all([loadGLB('cc0-male'),loadGLB('cc0-female')]);
+ let males=cc0Male?[cc0Male]:[],females=cc0Female?[cc0Female]:[];
+ if(!males.length||!females.length){
+  const [legacyMales,legacyFemales]=await Promise.all([
+   males.length?Promise.resolve([]):Promise.all([1,2,3,4,5].map(i=>loadGLB('male'+i))),
+   females.length?Promise.resolve([]):Promise.all([1,2,3,4,5].map(i=>loadGLB('female'+i)))
+  ]);
+  males.push(...legacyMales.filter(Boolean));females.push(...legacyFemales.filter(Boolean));
+ }
  policeModel=await loadGLB('police');
  if(males.length)attachHuman(playerAvatar,males[0],HEIGHTS.m);
  let m=1,f=1;
