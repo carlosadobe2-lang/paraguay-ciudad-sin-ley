@@ -734,7 +734,7 @@ const shoeMat=new THREE.MeshStandardMaterial({color:0x282725,roughness:.9});
 const sphereGeo=new THREE.SphereGeometry(1,20,16);
 const capsuleGeo=new THREE.CapsuleGeometry(.16,.55,5,10);
 function ellipsoid(parent,material,pos,scale,geo=sphereGeo){
- const m=new THREE.Mesh(geo,material);m.position.set(...pos);m.scale.set(...scale);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+ const m=new THREE.Mesh(geo,material);m.position.set(...pos);m.scale.set(...scale);m.castShadow=highTier;m.receiveShadow=true;parent.add(m);return m;
 }
 function createPerson({name='Vecino',role='Vecina',skin=0,shirt='476c55',pants='343b43',hair=0,hat=false,gender='m',historic=false,prop='none'}={}){
  const root=new THREE.Group();root.userData={name,role,historic};
@@ -778,7 +778,7 @@ function createPerson({name='Vecino',role='Vecina',skin=0,shirt='476c55',pants='
   ellipsoid(root,hairMat,[-.22,1.94,.02],[.075,.27,.09]);ellipsoid(root,hairMat,[.22,1.94,.02],[.075,.27,.09]);
   for(const side of [-1,1])ellipsoid(root,new THREE.MeshStandardMaterial({color:0xb58b42,metalness:.65,roughness:.35}),[side*.27,1.83,-.01],[.035,.055,.025]);
   // Long skirt layer over legs
-  const skirt=new THREE.Mesh(new THREE.CylinderGeometry(.22,.42,.62,18),bottom);skirt.position.y=.75;skirt.castShadow=true;root.add(skirt);
+  const skirt=new THREE.Mesh(new THREE.CylinderGeometry(.22,.42,.62,18),bottom);skirt.position.y=.75;skirt.castShadow=highTier;root.add(skirt);
  }
  if(role==='vendedora'||role==='chipera'){
   const apron=ellipsoid(root,cloth('d6c9ae',22),[0,1.12,-.02],[.3,.43,.025]);apron.position.z=-.2;
