@@ -1,4 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 
 /* PARAGUAY: CIUDAD SIN LEY — Distrito Centro
    Original procedural PBR maps + instanced street assets.
@@ -426,6 +427,48 @@ function namePlate(actor){
 npcActors.forEach(namePlate);
 const playerAvatar=createPerson({name:'Protagonista',role:'Jugador',shirt:'273d4b',pants:'292e35',hair:1});
 world.add(playerAvatar);
+
+// Optional Blender reference pack. The browser keeps the procedural citizens as a
+// safe fallback until blender/paraguay_reference_pack.glb has actually been exported.
+let referenceTemplate=null;
+const referenceLoader=new GLTFLoader();
+function replaceWithReferenceModel(actor){
+ if(!referenceTemplate||actor.userData.referenceModel)return;
+ const label=actor.children.find(o=>o.isSprite)||null;
+ for(const child of [...actor.children]){
+  if(child!==label){actor.remove(child);child.traverse?.(o=>{if(o.geometry)o.geometry.dispose?.()});}
+ }
+ const model=referenceTemplate.clone(true);
+ model.traverse(o=>{
+  if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
+   if(Array.isArray(o.material))o.material=o.material.map(m=>m.clone());
+   else if(o.material)o.material=o.material.clone();
+  }
+ });
+ const bounds=new THREE.Box3().setFromObject(model);
+ const size=bounds.getSize(new THREE.Vector3());
+ const height=Math.max(size.y,.001);
+ model.scale.setScalar(2.18/height);
+ const scaledBounds=new THREE.Box3().setFromObject(model);
+ model.position.y-=scaledBounds.min.y;
+ // Source models commonly face either +Z or -Z; this pack's convention is -Z.
+ model.rotation.y=0;
+ actor.add(model);
+ actor.userData.referenceModel=true;
+ actor.userData.referenceRoot=model;
+ if(label)label.position.y=2.72;
+}
+referenceLoader.load('./blender/paraguay_reference_pack.glb',gltf=>{
+ referenceTemplate=gltf.scene;
+ referenceTemplate.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+ npcActors.forEach(replaceWithReferenceModel);
+ replaceWithReferenceModel(playerAvatar);
+ $('toast').textContent='Modelo de personaje Blender cargado';
+ $('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2200);
+},undefined,err=>{
+ console.info('Pack Blender no disponible; se mantienen los personajes procedurales.',err);
+});
+
 let nearbyNPC=null;
 function updateNPCs(dt){
  for(const actor of npcActors){
@@ -436,9 +479,11 @@ function updateNPCs(dt){
   else {p.x+=dx/dist*actor.userData.speed*dt;p.z+=dz/dist*actor.userData.speed*dt;actor.rotation.y=Math.atan2(-dx,-dz)}
   const moving=dist>.8,phase=actor.userData.walkPhase+=dt*(moving?7:1.5);
   const limbs=actor.userData.limbs;
-  limbs.legs[0].rotation.x=moving?Math.sin(phase)*.48:0;limbs.legs[1].rotation.x=moving?-Math.sin(phase)*.48:0;
-  limbs.arms[0].rotation.x=moving?-Math.sin(phase)*.35:Math.sin(phase)*.035;
-  limbs.arms[1].rotation.x=moving?Math.sin(phase)*.35:-Math.sin(phase)*.035;
+  if(!actor.userData.referenceModel){
+   limbs.legs[0].rotation.x=moving?Math.sin(phase)*.48:0;limbs.legs[1].rotation.x=moving?-Math.sin(phase)*.48:0;
+   limbs.arms[0].rotation.x=moving?-Math.sin(phase)*.35:Math.sin(phase)*.035;
+   limbs.arms[1].rotation.x=moving?Math.sin(phase)*.35:-Math.sin(phase)*.035;
+  }
  }
  let best=5;nearbyNPC=null;
  for(const actor of npcActors){const d=player.pos.distanceTo(new THREE.Vector3(actor.position.x,1.5,actor.position.z));if(d<best){best=d;nearbyNPC=actor}}
@@ -509,7 +554,7 @@ function update(dt){
  player.pos.x=THREE.MathUtils.clamp(player.pos.x,-300,300);player.pos.z=THREE.MathUtils.clamp(player.pos.z,-300,300);
  playerAvatar.position.copy(player.pos);playerAvatar.rotation.y=playerAvatar.userData.facingYaw??0;
  const running=move.lengthSq()>0,phase=clock.elapsedTime*(keys.ShiftLeft||keys.ShiftRight?12:8);
- const limbs=playerAvatar.userData.limbs;limbs.legs[0].rotation.x=running?Math.sin(phase)*.58:0;limbs.legs[1].rotation.x=running?-Math.sin(phase)*.58:0;limbs.arms[0].rotation.x=running?-Math.sin(phase)*.42:0;limbs.arms[1].rotation.x=running?Math.sin(phase)*.42:0;
+ const limbs=playerAvatar.userData.limbs;if(!playerAvatar.userData.referenceModel){limbs.legs[0].rotation.x=running?Math.sin(phase)*.58:0;limbs.legs[1].rotation.x=running?-Math.sin(phase)*.58:0;limbs.arms[0].rotation.x=running?-Math.sin(phase)*.42:0;limbs.arms[1].rotation.x=running?Math.sin(phase)*.42:0;}
  const camOffset=new THREE.Vector3(Math.sin(player.yaw)*6.4,3.0+player.pitch*1.8,Math.cos(player.yaw)*6.4);
  camera.position.copy(player.pos).add(camOffset);camera.lookAt(player.pos.x,player.pos.y+1.45,player.pos.z);
  updateNPCs(dt);
