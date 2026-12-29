@@ -126,9 +126,11 @@ const facadeColors=[0xc5a17b,0xd8cdb4,0xb96d50,0x9caeaa,0xe1d6bd,0x8b988a,0xd2b4
 const facadeMats=facadeColors.map((c,i)=>new THREE.MeshStandardMaterial({color:c,roughness:.92}));
 const windowMat=mats.glass;
 const balconyMat=new THREE.MeshStandardMaterial({color:0x343b39,metalness:.65,roughness:.6});
+const buildingGroups=[];
 function makeBuilding(x,z,seed){
  const group=new THREE.Group();group.position.set(x,0,z);world.add(group);
  const w=10+Math.random()*7,d=11+Math.random()*8,h=7+Math.random()*12;
+ group.userData.dimensions={w,h,d};buildingGroups.push(group);
  const fm=facadeMats[seed%facadeMats.length];
  cube(group,0,h/2,0,w,h,d,fm);
  cube(group,0,h+.13,0,w+.35,.28,d+.35,mats.roof);
@@ -211,6 +213,12 @@ for(let z=-165;z<=165;z+=44){
  const pts=[];for(let x=-190;x<=190;x+=10)pts.push(new THREE.Vector3(x,10.6-Math.sin((x+190)/380*Math.PI)*1.3,z));
  const wire=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),wireMat);world.add(wire);
 }
+
+// Blue corner street-name plates inspired by Asuncion signage.
+const streetNames=['PALMA','ESTRELLA','OLIVA','INDEPENDENCIA NACIONAL','CHILE','ALBERDI','14 DE MAYO','15 DE AGOSTO','N.S. DE LA ASUNCIÓN','PARAGUAYO INDEPENDIENTE','COLÓN','AYOLAS','CERRO CORÁ','AZARA','ANTEQUERA','TACUARY'];
+function streetPlate(label){const c=document.createElement('canvas');c.width=512;c.height=112;const g=c.getContext('2d);g.fillStyle='#164d78';g.fillRect(0,0,512,112);g.strokeStyle='#e7edf0';g.lineWidth=7;g.strokeRect(4,4,504,104);g.fillStyle='#fff';g.font='bold 38px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(label,256,57,475);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshStandardMaterial({map:t,roughness:.7,metalness:.12,side:THREE.DoubleSide});}
+function cornerStreetSign(x,z,a,b){const g=new THREE.Group();g.position.set(x,0,z);world.add(g);cylinder(g,0,2.15,0,.075,.095,4.3,poleMat,8);cube(g,0,4.23,0,.12,.12,.12,mats.rust);const one=new THREE.Mesh(new THREE.PlaneGeometry(2.8,.62),streetPlate(a));one.position.set(1.42,3.83,0);one.rotation.y=Math.PI/2;g.add(one);const two=new THREE.Mesh(new THREE.PlaneGeometry(2.8,.62),streetPlate(b));two.position.set(0,3.25,1.42);g.add(two);}
+for(let ix=-4;ix<=4;ix++)for(let iz=-4;iz<=4;iz++){const n=(ix+4)*9+(iz+4);cornerStreetSign(ix*44+9,iz*44+9,streetNames[(n*2)%streetNames.length],streetNames[(n*2+1)%streetNames.length]);}
 
 // A few parked compact cars with colored bodywork and glass.
 function car(x,z,color,rot=0){
@@ -529,14 +537,16 @@ function talkToNPC(){
 const player={pos:new THREE.Vector3(0,0,52),yaw:0,pitch:0,vel:new THREE.Vector3(),grounded:true};
 playerAvatar.position.copy(player.pos);
 camera.position.set(0,3.6,60);camera.lookAt(0,1.4,52);
-const keys={};let locked=false,missionDone=false;
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')interact()});
+const keys={};let locked=false,missionDone=false;player.climbing=false;player.punchTimer=0;
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')interact();if(e.code==='KeyF')punch()});
 addEventListener('keyup',e=>keys[e.code]=false);
 renderer.domElement.addEventListener('click',()=>{if($('start').style.display==='none')renderer.domElement.requestPointerLock()});
 document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);
 document.addEventListener('mousemove',e=>{if(locked){player.yaw-=e.movementX*.0022;player.pitch=THREE.MathUtils.clamp(player.pitch-e.movementY*.002,-1.35,1.35)}});
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2500)}
 function interact(){talkToNPC();}
+function punch(){player.punchTimer=.32;const hit=npcActors.map(a=>({a,d:Math.hypot(a.position.x-player.pos.x,a.position.z-player.pos.z)})).filter(x=>x.d<2.7).sort((a,b)=>a.d-b.d)[0];if(hit){const dx=hit.a.position.x-player.pos.x,dz=hit.a.position.z-player.pos.z,len=Math.max(.001,Math.hypot(dx,dz));hit.a.position.x+=dx/len*2.2;hit.a.position.z+=dz/len*2.2;toast('Golpe: '+hit.a.userData.name+' retrocede.')}else toast('Puñetazo al aire.')}
+function nearestClimbable(){let best=null,bestD=2.25;for(const b of buildingGroups){const box=new THREE.Box3().setFromObject(b);const x=THREE.MathUtils.clamp(player.pos.x,box.min.x,box.max.x),z=THREE.MathUtils.clamp(player.pos.z,box.min.z,box.max.z),d=Math.hypot(player.pos.x-x,player.pos.z-z);if(d<bestD&&player.pos.y<box.max.y+.2){best={box,d};bestD=d}}return best}
 $('play').onclick=()=>{$('start').style.display='none';renderer.domElement.requestPointerLock();toast('Distrito Centro cargado. ¡Bienvenido!')};
 
 const clock=new THREE.Clock();let frames=0,last=performance.now();
@@ -546,16 +556,14 @@ function update(dt){
  const move=new THREE.Vector3();
  if(keys.KeyW)move.add(f);if(keys.KeyS)move.sub(f);if(keys.KeyD)move.add(r);if(keys.KeyA)move.sub(r);
  if(move.lengthSq())move.normalize();
- player.pos.addScaledVector(move,(keys.ShiftLeft||keys.ShiftRight?12:6.5)*dt);
- playerAvatar.position.copy(player.pos);if(move.lengthSq())playerAvatar.userData.facingYaw=Math.atan2(-move.x,-move.z);
- if(keys.Space&&player.grounded){player.vel.y=7;player.grounded=false}
- player.vel.y-=19*dt;player.pos.y+=player.vel.y*dt;
- if(player.pos.y<0){player.pos.y=0;player.vel.y=0;player.grounded=true}
+ const wall=nearestClimbable();player.climbing=!!(keys.KeyC&&wall);
+ if(player.climbing){player.vel.y=0;player.grounded=false;player.pos.y=THREE.MathUtils.clamp(player.pos.y+((keys.KeyW?1:0)-(keys.KeyS?1:0))*4.2*dt,0,wall.box.max.y+.3);player.pos.addScaledVector(r,(keys.KeyD?1:0)-(keys.KeyA?1:0));}
+ else{player.pos.addScaledVector(move,(keys.ShiftLeft||keys.ShiftRight?12:6.5)*dt);if(keys.Space&&player.grounded){player.vel.y=7;player.grounded=false}player.vel.y-=19*dt;player.pos.y+=player.vel.y*dt;if(player.pos.y<0){player.pos.y=0;player.vel.y=0;player.grounded=true}}
  player.pos.x=THREE.MathUtils.clamp(player.pos.x,-300,300);player.pos.z=THREE.MathUtils.clamp(player.pos.z,-300,300);
  playerAvatar.position.copy(player.pos);playerAvatar.rotation.y=playerAvatar.userData.facingYaw??0;
  const running=move.lengthSq()>0,phase=clock.elapsedTime*(keys.ShiftLeft||keys.ShiftRight?12:8);
- const limbs=playerAvatar.userData.limbs;if(!playerAvatar.userData.referenceModel){limbs.legs[0].rotation.x=running?Math.sin(phase)*.58:0;limbs.legs[1].rotation.x=running?-Math.sin(phase)*.58:0;limbs.arms[0].rotation.x=running?-Math.sin(phase)*.42:0;limbs.arms[1].rotation.x=running?Math.sin(phase)*.42:0;}
- const camOffset=new THREE.Vector3(Math.sin(player.yaw)*6.4,3.0+player.pitch*1.8,Math.cos(player.yaw)*6.4);
+ const limbs=playerAvatar.userData.limbs;if(!playerAvatar.userData.referenceModel&&limbs){limbs.legs[0].rotation.x=player.climbing?-.25:(running?Math.sin(phase)*.58:0);limbs.legs[1].rotation.x=player.climbing?.25:(running?-Math.sin(phase)*.58:0);limbs.arms[0].rotation.x=player.punchTimer>0?-1.65:(player.climbing?-1.15:(running?-Math.sin(phase)*.42:0));limbs.arms[1].rotation.x=player.climbing?-1.15:(running?Math.sin(phase)*.42:0);}player.punchTimer=Math.max(0,player.punchTimer-dt);
+ const camOffset=new THREE.Vector3(Math.sin(player.yaw)*6.4,player.climbing?2.7:3.0+player.pitch*1.8,Math.cos(player.yaw)*6.4);
  camera.position.copy(player.pos).add(camOffset);camera.lookAt(player.pos.x,player.pos.y+1.45,player.pos.z);
  updateNPCs(dt);
  marker.rotation.y+=dt*.7;ring.material.emissiveIntensity=1+Math.sin(clock.elapsedTime*3)*.5;
