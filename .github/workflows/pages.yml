@@ -38,11 +38,29 @@ jobs:
           curl -fL --retry 2 'https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.glb' -o assets/characters/player-rigged.glb || rm -f assets/characters/player-rigged.glb
           python3 - <<'PY'
           from pathlib import Path
-          for path in Path('assets/characters').glob('*.glb'):
+          import json, struct
+          root=Path('assets/characters')
+          for name in ('realistic-person.glb','realistic-woman.glb'):
+              path=root/name
               data=path.read_bytes()
               if len(data)<1024 or data[:4]!=b'glTF':
-                  raise SystemExit(f'Invalid GLB asset: {path} ({len(data)} bytes)')
+                  raise SystemExit(f'Required GLB asset is invalid: {path}')
               print(f'Validated {path}: {len(data):,} bytes')
+          optional=root/'player-rigged.glb'
+          if optional.exists():
+              data=optional.read_bytes()
+              try:
+                  if len(data)<20 or data[:4]!=b'glTF': raise ValueError('invalid GLB header')
+                  chunk_length,chunk_type=struct.unpack_from('<II',data,12)
+                  if chunk_type!=0x4E4F534A: raise ValueError('missing GLB JSON chunk')
+                  document=json.loads(data[20:20+chunk_length].decode('utf-8').rstrip('\\x00 '))
+                  animations=document.get('animations',[])
+                  if not animations: raise ValueError('no animation clips')
+                  print('Rigged player clips:', ', '.join(a.get('name','unnamed') for a in animations))
+                  print(f'Validated {optional}: {len(data):,} bytes')
+              except Exception as error:
+                  print(f'Optional rigged model disabled: {error}')
+                  optional.unlink()
           PY
       - name: Download CC0 photogrammetry PBR street surfaces
         shell: bash
