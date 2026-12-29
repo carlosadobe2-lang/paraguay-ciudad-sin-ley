@@ -952,12 +952,29 @@ function attachHuman(actor,gltf,height){
  }
  const restBones=[];
  model.traverse(o=>{if(o.isBone)restBones.push({bone:o,quaternion:o.quaternion.clone()});});
- Object.assign(actor.userData,{human:true,height,mixer,actions,active:null,holder,model,restBones});
+ const bones=restBones.map(item=>item.bone);
+ Object.assign(actor.userData,{human:true,height,mixer,actions,active:null,holder,model,restBones,animationBroken:false});
+ // Probe a real walk cycle at two non-periodic sample points. Some exporters
+ // preserve clip names and channels while binding no useful transforms in Three.js.
+ let walkResponsive=false;
+ if(actions.walk&&bones.length){
+  mixer.stopAllAction();actions.walk.reset().play();
+  mixer.update(.137);model.updateMatrixWorld(true);
+  const poseA=bones.map(b=>b.quaternion.clone());
+  mixer.update(.271);model.updateMatrixWorld(true);
+  walkResponsive=bones.some((b,i)=>Math.abs(b.quaternion.x-poseA[i].x)+Math.abs(b.quaternion.y-poseA[i].y)+Math.abs(b.quaternion.z-poseA[i].z)+Math.abs(b.quaternion.w-poseA[i].w)>.0005);
+  mixer.stopAllAction();
+  for(const item of restBones)item.bone.quaternion.copy(item.quaternion);
+  model.updateMatrixWorld(true);
+ }
+ actor.userData.animationBroken=!walkResponsive;
+ if(!walkResponsive)console.warn('Clip walk sin movimiento efectivo; usando rig procedural:',actor.userData.name,gltf.animations.map(c=>c.name));
  if(!actions.idle)console.warn('Rig sin clip idle; se activa animación procedural:',actor.userData.name,gltf.animations.map(c=>c.name));
  playAction(actor,'idle');
- mixer.update(Math.random()*2);
+ if(!actor.userData.animationBroken)mixer.update(.17);
 }
 function playAction(actor,name,speed=1){
+ if(actor.userData.animationBroken)return;
  const next=actor.userData.actions?.[name]||actor.userData.actions?.idle;
  if(!next)return;
  next.timeScale=speed;
