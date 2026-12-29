@@ -12,6 +12,17 @@ for pair in asphalt:Asphalt033 concrete:Concrete046 plaster:Plaster001 bricks:Br
   unzip -oq "$work/${pair%:*}.zip" -d "assets/textures/${pair%:*}"
 done
 
+# CC0 (mint.gg): vehicles and trees. Optional: the game has code-built fallbacks.
+mkdir -p assets/models
+for slug in black-sedan-car green-sedan-car blue-sedan-car burgundy-sedan-car beige-sedan-car hybrid-hatchback-car rusty-old-pickup-truck indian-state-transport-bus mango-tree purple-jacaranda-tree large-green-oak-tree queen-palm-tree; do
+  if curl -fsSL --retry 2 "https://mint.gg/free-3d-models/download/$slug.glb" -o "assets/models/$slug.glb" && [ "$(head -c 4 "assets/models/$slug.glb")" = glTF ]; then
+    python3 tools/inspect_glb.py "assets/models/$slug.glb"
+  else
+    echo "GLB missing $slug"; rm -f "assets/models/$slug.glb"
+  fi
+done
+echo "PACK $(curl -sSL -o "$work/pack" -w '%{http_code} %{content_type} %{size_download}' https://mint.gg/api/moving-packs/free/green-sedan-car || true) $(head -c 80 "$work/pack" 2>/dev/null | tr -c '[:print:]' '.')"
+
 # MIT: Microsoft Rocketbox avatars, pinned to one commit
 rb="$work/rocketbox"
 git clone -q --filter=blob:none --no-checkout https://github.com/microsoft/Microsoft-Rocketbox "$rb"
