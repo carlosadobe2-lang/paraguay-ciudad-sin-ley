@@ -204,6 +204,15 @@ for name, folder in AVATARS.items():
             raise RuntimeError('Animation rig does not match avatar for ' + clip + ': ' + str(len(shared_bones)) + ' shared bones')
         if not any(len(curves) for curves in curve_sets(action)):
             raise RuntimeError('Animation has no F-curves: ' + clip)
+        if name == 'male1':
+            bone = rig.pose.bones.get('Bip01 L Thigh')
+            first, last = (int(v) for v in action.frame_range)
+            poses = []
+            for frame in (first, (first + last) // 2):
+                bpy.context.scene.frame_set(frame)
+                poses.append([round(v, 3) for v in bone.matrix_basis.to_quaternion()] if bone else None)
+            slots = [(sl.identifier, sl.target_id_type) for sl in getattr(action, 'slots', [])]
+            print('SOURCE', clip, 'frames', first, last, 'thigh', poses, 'slots', slots, 'mode', bone.rotation_mode if bone else None)
         for obj in imported:
             bpy.data.objects.remove(obj, do_unlink=True)
         for extra in set(bpy.data.actions) - before - {action}:

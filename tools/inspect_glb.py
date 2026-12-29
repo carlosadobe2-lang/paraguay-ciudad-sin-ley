@@ -22,6 +22,28 @@ for path in sys.argv[1:]:
           'images', len(doc.get('images', [])), 'animations', sorted(clips), 'channels', channels,
           'ext', doc.get('extensionsRequired', []),
           'nodes', [x.get('name') for x in doc.get('nodes', [])][:14])
+    # How much each clip really moves: duration and rotation channels whose values change.
+    blob = data[20 + n + 8:]
+    def values(index):
+        a = acc[index]; view = doc['bufferViews'][a['bufferView']]
+        size = {'SCALAR': 1, 'VEC3': 3, 'VEC4': 4}[a['type']]
+        if a['componentType'] != 5126:
+            return []
+        start = view.get('byteOffset', 0) + a.get('byteOffset', 0)
+        flat = struct.unpack_from('<%df' % (a['count'] * size), blob, start)
+        return [flat[i:i + size] for i in range(0, len(flat), size)]
+    for clip in animations:
+        seconds, moving, total = 0, 0, 0
+        for channel in clip['channels']:
+            sampler = clip['samplers'][channel['sampler']]
+            seconds = max(seconds, acc[sampler['input']].get('max', [0])[0])
+            if channel['target']['path'] != 'rotation':
+                continue
+            keys = values(sampler['output']); total += 1
+            if keys and max(abs(x - y) for key in keys for x, y in zip(key, keys[0])) > .02:
+                moving += 1
+        if '/characters/' in path.replace('\\', '/'):
+            print('CLIP', path.rsplit('/', 1)[-1], clip.get('name'), 'seconds', round(seconds, 2), 'moving', moving, 'of', total)
     normalized = path.replace('\\\\', '/')
     if '/characters/' in normalized and not {'idle', 'walk', 'run', 'talk'}.issubset(clips):
         raise SystemExit('Character GLB is missing required clips: ' + path + ' -> ' + repr(sorted(clips)))
