@@ -432,17 +432,44 @@ function updateNPCs(dt){
  }
  let best=5;nearbyNPC=null;
  for(const actor of npcActors){const d=player.pos.distanceTo(new THREE.Vector3(actor.position.x,1.5,actor.position.z));if(d<best){best=d;nearbyNPC=actor}}
- if(nearbyNPC&&!missionDone)$('mission').innerHTML='<strong>'+nearbyNPC.userData.name+'</strong><br>'+nearbyNPC.userData.role+' · E para conversar';
+ if(nearbyNPC&&!missionDone && storyStage===0)$('mission').innerHTML='<strong>'+nearbyNPC.userData.name+'</strong><br>'+nearbyNPC.userData.role+' · E para conversar';
+}
+let storyStage=0;
+const storyObjectives=[
+ 'Buscá a la chipera del centro y preguntale por el encargo.',
+ 'Encontrá a la artesana: conoce las historias de las calles.',
+ 'Hablá con el músico sobre la guarania y la memoria del barrio.',
+ 'Llevá el mensaje hasta el vendedor de tereré en la Costanera.',
+ 'Capítulo completado. Explorá Asunción y conocé a sus habitantes.'
+];
+function setStoryObjective(){
+ $('mission').innerHTML='<strong>CAPÍTULO '+Math.min(storyStage+1,4)+'</strong><br>'+storyObjectives[storyStage];
 }
 function talkToNPC(){
- if(nearbyNPC){const lines=nearbyNPC.userData.historic?
-  (nearbyNPC===flores?'La guarania nació en 1925. La música también cuenta nuestra historia.':'La guitarra paraguaya puede contar historias sin decir una palabra.'):
-  ['¿Mba’éichapa? ¿Un tereré para este calor?','Acá nos conocemos todos, nde.','El colectivo pasa cuando quiere, ¡jaha!','Hay chipita calentita, recién salida.','¿Escuchaste la guarania que suena en la plaza?'][Math.floor(Math.random()*5)];
+ if(nearbyNPC){
+  const role=(nearbyNPC.userData.role||'').toLowerCase();
+  const historic=nearbyNPC.userData.historic;
+  if(storyStage===0 && role.includes('chipera')){
+   storyStage=1;toast('Chipera: “Mba’éichapa. Si querés entender el centro, hablá con la artesana de la plaza.”');setStoryObjective();return;
+  }
+  if(storyStage===1 && role.includes('artesana')){
+   storyStage=2;toast('Artesana: “Cada tejido guarda una historia. El músico de la plaza conoce la memoria de estas calles.”');setStoryObjective();return;
+  }
+  if(storyStage===2 && (role.includes('músico')||historic)){
+   storyStage=3;toast('Músico: “La guarania también es ciudad. Ahora llevá este recado hacia la Costanera.”');setStoryObjective();return;
+  }
+  if(storyStage===3 && role.includes('tereré')){
+   storyStage=4;toast('Vendedor: “Jaha, che ra’a. El barrio es de todos. Encargo cumplido.”');setStoryObjective();return;
+  }
+  const lines=historic?
+   (nearbyNPC===flores?'La guarania nació en 1925. La música también cuenta nuestra historia.':'La guitarra paraguaya puede contar historias sin decir una palabra.'):
+   ['¿Mba’éichapa? ¿Un tereré para este calor?','Acá nos conocemos todos, nde.','El colectivo pasa cuando quiere, ¡jaha!','Hay chipita calentita, recién salida.','¿Escuchaste la guarania que suena en la plaza?'][Math.floor(Math.random()*5)];
   toast(lines);
- } else if(player.pos.distanceTo(marker.position)<5){missionDone=true;$('mission').innerHTML='<strong>OBJETIVO ACTUALIZADO</strong><br>Encontrá al contacto en el centro.';toast('Encargo aceptado. El centro no perdona.')}
- else toast('No hay nadie cerca para conversar.');
+ } else if(player.pos.distanceTo(marker.position)<5){
+  if(storyStage===0){toast('Encargo nuevo: encontrá a la chipera del centro.');setStoryObjective();}
+  else toast('Seguí el encargo y buscá a la persona indicada.');
+ } else toast('No hay nadie cerca para conversar.');
 }
-
 // Player / input / movement
 const player={pos:new THREE.Vector3(0,0,52),yaw:0,pitch:0,vel:new THREE.Vector3(),grounded:true};
 playerAvatar.position.copy(player.pos);
