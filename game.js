@@ -1290,8 +1290,9 @@ function playerArmChain(side){
 }
 function updatePlayerWeaponPose(dt){
  if(!playerAvatar.userData.human)return;
- const u=playerAvatar.userData,forward=new THREE.Vector3(0,0,-1).applyQuaternion(playerAvatar.quaternion);
- const right=new THREE.Vector3(1,0,0).applyQuaternion(playerAvatar.quaternion);
+ const u=playerAvatar.userData,basis=u.holder||playerAvatar;
+ const forward=new THREE.Vector3(0,0,-1).applyQuaternion(basis.getWorldQuaternion(new THREE.Quaternion()));
+ const right=new THREE.Vector3(1,0,0).applyQuaternion(basis.getWorldQuaternion(new THREE.Quaternion()));
  const down=new THREE.Vector3(0,-1,0),up=new THREE.Vector3(0,1,0);
  if(player.crouching){
   for(const side of ['L','R']){
@@ -1367,7 +1368,7 @@ function buildWeaponModel(name){
  return {group:g,barrel};
 }
 function equipWeapon(name){if(!weaponDefs[name])return;equippedWeapon=name;if(weaponRoot){weaponRoot.clear();const built=buildWeaponModel(name);weaponRoot.add(built.group);muzzleFlash=new THREE.Mesh(new THREE.SphereGeometry(.075,8,6),new THREE.MeshBasicMaterial({color:0xffd37b}));muzzleFlash.position.set(0,.015,-.39-built.barrel);muzzleFlash.visible=false;weaponRoot.add(muzzleFlash);}updateWeaponHUD();}
-function initPlayerWeapons(){if(weaponRoot)weaponRoot.parent?.remove(weaponRoot);weaponRoot=new THREE.Group();weaponRoot.position.set(.29,1.34,-.38);playerAvatar.add(weaponRoot);equipWeapon(equippedWeapon);}
+function initPlayerWeapons(){if(weaponRoot)weaponRoot.parent?.remove(weaponRoot);weaponRoot=new THREE.Group();weaponRoot.position.set(.29,1.34,-.38);(playerAvatar.userData.holder||playerAvatar).add(weaponRoot);equipWeapon(equippedWeapon);}
 function reloadWeapon(){const w=weaponDefs[equippedWeapon],needed=w.capacity-w.mag;if(needed<=0||w.reserve<=0){toast('No necesitás recargar.');return;}const amount=Math.min(needed,w.reserve);w.mag+=amount;w.reserve-=amount;updateWeaponHUD();toast('Recargaste '+w.label.toLowerCase()+'.');}
 function shoot(){
  if(driving||weaponCooldown>0)return;const w=weaponDefs[equippedWeapon];if(w.mag<=0){toast('Sin munición. Presioná R para recargar.');return;}
