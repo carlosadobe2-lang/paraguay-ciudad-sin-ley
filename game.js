@@ -3,10 +3,6 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
 import { mergeGeometries } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinned } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 import { RGBELoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/RGBELoader.js';
-import { EffectComposer } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/OutputPass.js';
 import { Reflector } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/objects/Reflector.js';
 import RAPIER from 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.17.3/rapier.es.js';
 await RAPIER.init();
@@ -40,15 +36,9 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = .98;
 renderer.useLegacyLights = false;
 document.body.appendChild(renderer.domElement);
-// Premium post-processing is enabled only on high-tier desktop GPUs.
-let composer=null,postFXEnabled=false;
-if(highTier){
- composer=new EffectComposer(renderer);
- composer.addPass(new RenderPass(scene,camera));
- const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.42,.28,.86);
- composer.addPass(bloom);composer.addPass(new OutputPass());
- composer.setPixelRatio(adaptivePixelRatio);postFXEnabled=true;
-}
+// Direct rendering: no bloom or post-processing, preserving clear natural contrast.
+const composer=null;
+let postFXEnabled=false;
 // CC0 outdoor HDRI drives physically based reflections and natural ambient illumination.
 const pmremGenerator=new THREE.PMREMGenerator(renderer);
 pmremGenerator.compileEquirectangularShader();
@@ -1703,7 +1693,7 @@ function animate(){
  }
  frames=0;last=now;
 }
- if(composer&&postFXEnabled)composer.render();else renderer.render(scene,camera);
+ renderer.render(scene,camera);
 }
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(adaptivePixelRatio)});
