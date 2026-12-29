@@ -10,7 +10,11 @@ os.makedirs(out, exist_ok=True)
 # the primary crowd; building ten duplicate Rocketbox variants made CI needlessly slow.
 AVATARS = {
     'male1': 'Adults/Male_Adult_01',
+    'male2': 'Adults/Male_Adult_04',
+    'male3': 'Adults/Male_Adult_09',
     'female1': 'Adults/Female_Adult_15',  # vendor: blouse and black skirt
+    'female2': 'Adults/Female_Adult_03',
+    'female3': 'Adults/Female_Adult_10',
     'police': 'Professions/Police_Male_01',
 }
 PLAYER = 'male1'  # repainted: red / cream / navy hoodie and black shorts
