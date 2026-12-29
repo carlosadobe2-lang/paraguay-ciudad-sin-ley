@@ -400,7 +400,7 @@ const loadModel=slug=>new Promise(resolve=>modelLoader.load('./assets/models/'+s
 // Real CC0 street architecture: selected block buildings use detailed textured
 // GLBs while the original collision boxes and procedural storefront gameplay stay intact.
 (async()=>{
- const sources=await Promise.all(['realistic-city-building','apartment-building','brick-apartment-building'].map(loadModel));
+ const sources=await Promise.all(['realistic-city-building','realistic-house','brick-apartment-building'].map(loadModel));
  const available=sources.filter(Boolean);
  if(!available.length){console.warn('Edificios CC0 no disponibles; se conserva la arquitectura procedural.');return;}
  const candidates=buildingGroups.filter((b,i)=>i%5===2&&b.userData.dimensions.h>=5.5);
