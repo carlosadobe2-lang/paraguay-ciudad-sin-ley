@@ -21,6 +21,13 @@ Se representan prácticas y referencias como tereré y pohã ñana, chipería, g
 ## Kit Blender
 `blender/build_reference_pack.py` es ahora la ruta de integración del personaje de referencia del usuario. Copiá el archivo `Walker_in_Black_Jacke_1110034008.blend` dentro de `blender/` y ejecutá:\n\n\`\`\`bash\nblender --background blender/Walker_in_Black_Jacke_1110034008.blend --python blender/build_reference_pack.py\n\`\`\`\n\nEl proceso conserva mallas, UV, materiales, normales y armature exportables, normaliza la altura a 2,18 m y genera `blender/paraguay_reference_pack.glb`. El navegador intenta cargar ese GLB automáticamente y sustituye los cuerpos de protagonista y NPCs; si el archivo no está presente o falla, mantiene el sistema procedural actual sin bloquear el juego. El GLB no se versiona hasta que la exportación desde el archivo original se ejecute y valide. El pack original todavía necesita retargeting/animaciones específicas y LOD para una locomoción profesional completa.
 
+## Sistemas jugables añadidos
+- Tráfico ambiental animado en la avenida principal.
+- Ciclo continuo de día y noche, con cielo, niebla, intensidad solar y faroles urbanos adaptativos.
+- Minimapa esquemático en tiempo real con jugador, habitantes y objetivo.
+- Guardado automático local de capítulo y posición del jugador.
+- Cámara de tercera persona con corrección de obstrucciones frente a fachadas, tanto a pie como al conducir.
+
 ## Controles
 - WASD: mover
 - Mouse: orientar cámara
