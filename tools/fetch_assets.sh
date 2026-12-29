@@ -65,10 +65,10 @@ for g in m f; do
           "/Assets/Animations/all_animations_max_motextr_static/${g}_gestic_talk_neutral_01.max.fbx"
           "/Assets/Animations/all_animations_max_motextr_xy/${g}_walk_neutral.max.fbx"
           "/Assets/Animations/all_animations_max_motextr_xy/${g}_run_neutral.max.fbx")
-  for clip in walk_fast_01 run_fast_01 walk_start walk_stop run_start run_stop crouch_in crouch_out; do
+  for clip in walk_fast_01 run_fast_01 walk_start walk_stop run_start run_stop crouch_in crouch_out walk_cool_01 walk_stroll_01 walk_slow_01 run_slow_01; do
     paths+=("/Assets/Animations/all_animations_max_motextr_xy/${g}_${clip}.max.fbx")
   done
-  for clip in idle_breathe_01 crouch_idle idle_look_around_01; do
+  for clip in idle_breathe_01 idle_breathe_02 idle_neutral_02 idle_nervous_01 idle_waiting_01 crouch_idle idle_look_around_01; do
     paths+=("/Assets/Animations/all_animations_max_motextr_static/${g}_${clip}.max.fbx")
   done
   for clip in turn_left_90 turn_right_90; do
