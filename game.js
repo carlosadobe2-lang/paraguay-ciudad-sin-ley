@@ -15,7 +15,7 @@ const physicsEvents = new RAPIER.EventQueue(true);
 
 const $ = id => document.getElementById(id);
 const streetAssetLoader = new GLTFLoader();
-const isMobile = matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+const isMobile = matchMedia('(max-width: 760px)').matches || matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 const quality = isMobile ? 'balanced' : 'high';
 let adaptivePixelRatio=Math.min(devicePixelRatio,isMobile?1.25:1.75);
 
@@ -877,7 +877,20 @@ function raiseWanted(level=1){
  wantedLevel=Math.min(3,Math.max(wantedLevel,level));wantedTimer=48;
  updatePlayerHUD();toast('ALERTA: la policía fue avisada. Perdé de vista a la patrulla.');
 }
+function updateRespawn(dt){
+ if(playerHealth<=0&&respawnTimer<=0){respawnTimer=3;toast('Te detuvieron. Regresás al último punto seguro.');}
+ if(respawnTimer>0){
+  respawnTimer-=dt;
+  if(respawnTimer<=0){
+   if(driving)exitVehicle();
+   playerHealth=100;wantedLevel=0;wantedTimer=0;
+   player.pos.set(0,0,52);playerBody.setTranslation({x:0,y:.92,z:52},true);
+   updatePlayerHUD();saveGameNow();
+  }
+ }
+}
 function updatePolice(dt){
+ updateRespawn(dt);
  if(wantedLevel<=0){
   if(policeOfficer){world.remove(policeOfficer);policeOfficer=null;}
   return;
@@ -904,18 +917,6 @@ function updatePolice(dt){
  policeHitCooldown=Math.max(0,policeHitCooldown-dt);
  wantedTimer-=dt;
  if(wantedTimer<=0){wantedLevel=0;wantedTimer=0;updatePlayerHUD();toast('La búsqueda policial terminó.');}
- if(playerHealth<=0&&respawnTimer<=0){
-  respawnTimer=3;toast('Te detuvieron. Regresás al último punto seguro.');
- }
- if(respawnTimer>0){
-  respawnTimer-=dt;
-  if(respawnTimer<=0){
-   if(driving)exitVehicle();
-   playerHealth=100;wantedLevel=0;wantedTimer=0;
-   player.pos.set(0,0,52);playerBody.setTranslation({x:0,y:.92,z:52},true);
-   updatePlayerHUD();saveGameNow();
-  }
- }
 }
 
 const storyObjectives=[
@@ -979,7 +980,7 @@ try{
    playerBody.setTranslation({x:player.pos.x,y:.92,z:player.pos.z},true);
    playerAvatar.position.copy(player.pos);
   }
-  setStoryObjective();
+  setStoryObjective();updatePlayerHUD();
  }
 }catch(error){console.info('No se pudo recuperar la partida guardada.',error);}
 addEventListener('pagehide',saveGameNow);
