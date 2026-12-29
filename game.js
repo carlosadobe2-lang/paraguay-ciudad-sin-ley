@@ -819,6 +819,29 @@ const player={pos:new THREE.Vector3(0,0,52),yaw:0,pitch:0,vel:new THREE.Vector3(
 playerAvatar.position.copy(player.pos);
 const playerBody=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.pos.x,.92,player.pos.z));
 const playerCollider=physicsWorld.createCollider(RAPIER.ColliderDesc.capsule(.54,.36).setFriction(.0).setRestitution(0),playerBody);
+
+// Local autosave: mission chapter and last safe district position survive reloads.
+let saveTimer=0;
+function saveGameNow(){
+ try{
+  const p=driving?playerCar.body.translation():player.pos;
+  localStorage.setItem('pcls-save',JSON.stringify({v:1,storyStage,x:p.x,y:0,z:p.z,updated:Date.now()}));
+ }catch(error){console.info('Guardado local no disponible en este navegador.',error);}
+}
+try{
+ const saved=JSON.parse(localStorage.getItem('pcls-save')||'null');
+ if(saved?.v===1){
+  storyStage=THREE.MathUtils.clamp(Number(saved.storyStage)||0,0,4);
+  if(Number.isFinite(saved.x)&&Number.isFinite(saved.z)){
+   player.pos.set(THREE.MathUtils.clamp(saved.x,-290,290),0,THREE.MathUtils.clamp(saved.z,-290,290));
+   playerBody.setTranslation({x:player.pos.x,y:.92,z:player.pos.z},true);
+   playerAvatar.position.copy(player.pos);
+  }
+  setStoryObjective();
+ }
+}catch(error){console.info('No se pudo recuperar la partida guardada.',error);}
+addEventListener('pagehide',saveGameNow);
+
 const characterController=physicsWorld.createCharacterController(.08);
 characterController.setSlideEnabled(true);
 characterController.setMaxSlopeClimbAngle(Math.PI/4);
@@ -884,6 +907,7 @@ function drawMinimap(dt){
 }
 
 function update(dt){
+ saveTimer+=dt;if(saveTimer>=8){saveTimer=0;saveGameNow();}
  updateEnvironment(dt);updateTraffic(dt);
  if(driving){updateVehicle(dt);updateNPCs(dt);drawMinimap(dt);return;}
  const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
