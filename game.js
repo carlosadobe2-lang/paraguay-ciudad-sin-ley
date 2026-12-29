@@ -20,6 +20,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xa8c0c8);
 scene.fog = new THREE.FogExp2(0xa8c0c8, 0.00165);
 const camera = new THREE.PerspectiveCamera(66, innerWidth/innerHeight, .1, 1200);
+const cameraRaycaster=new THREE.Raycaster();
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(adaptivePixelRatio);
@@ -435,8 +436,12 @@ function updateVehicle(dt){
  for(const wheel of playerCar.wheels){wheel.rotation.x=steer*.24;wheel.children[0].rotation.x+=signedSpeed*dt*2.5;wheel.children[1].rotation.x=wheel.children[0].rotation.x;}
  player.pos.set(p.x,Math.max(0,p.y-.43),p.z);player.yaw=yaw;
  const camOffset=new THREE.Vector3(Math.sin(yaw)*8,4.1,Math.cos(yaw)*8);
- camera.position.set(p.x+camOffset.x,p.y+camOffset.y,p.z+camOffset.z);
- camera.lookAt(p.x,p.y+.9,p.z);
+ const camTarget=new THREE.Vector3(p.x,p.y+.9,p.z),camDesired=new THREE.Vector3(p.x+camOffset.x,p.y+camOffset.y,p.z+camOffset.z);
+ const camDir=camDesired.clone().sub(camTarget),camLen=camDir.length();camDir.normalize();
+ camera.position.copy(camDesired);cameraRaycaster.set(camTarget,camDir);
+ const camHits=cameraRaycaster.intersectObjects(buildingGroups.filter(b=>b.visible!==false),true);
+ if(camHits.length&&camHits[0].distance<camLen)camera.position.copy(camTarget).addScaledVector(camDir,Math.max(1,camHits[0].distance-.45));
+ camera.lookAt(camTarget);
  playerCar.root.visible=true;
 }
 
@@ -942,7 +947,12 @@ function update(dt){
  const running=move.lengthSq()>0,phase=clock.elapsedTime*(keys.ShiftLeft||keys.ShiftRight?12:8);
  const limbs=playerAvatar.userData.limbs;if(playerAvatar.userData.mixer){playerAvatar.userData.mixer.timeScale=move.lengthSq()?(keys.ShiftLeft||keys.ShiftRight?1.15:1):.12;playerAvatar.userData.mixer.update(dt);}if(!playerAvatar.userData.referenceModel&&limbs){limbs.legs[0].rotation.x=player.climbing?-.25:(running?Math.sin(phase)*.58:0);limbs.legs[1].rotation.x=player.climbing ? .25 :(running?-Math.sin(phase)*.58:0);limbs.arms[0].rotation.x=player.punchTimer>0?-1.65:(player.climbing?-1.15:(running?-Math.sin(phase)*.42:0));limbs.arms[1].rotation.x=player.climbing?-1.15:(running?Math.sin(phase)*.42:0);}player.punchTimer=Math.max(0,player.punchTimer-dt);
  const camOffset=new THREE.Vector3(Math.sin(player.yaw)*6.4,player.climbing?2.7:3.0+player.pitch*1.8,Math.cos(player.yaw)*6.4);
- camera.position.copy(player.pos).add(camOffset);camera.lookAt(player.pos.x,player.pos.y+1.45,player.pos.z);
+ const camTarget=player.pos.clone().add(new THREE.Vector3(0,1.45,0)),camDesired=player.pos.clone().add(camOffset);
+ const camDir=camDesired.clone().sub(camTarget),camLen=camDir.length();camDir.normalize();
+ camera.position.copy(camDesired);cameraRaycaster.set(camTarget,camDir);
+ const camHits=cameraRaycaster.intersectObjects(buildingGroups.filter(b=>b.visible!==false),true);
+ if(camHits.length&&camHits[0].distance<camLen)camera.position.copy(camTarget).addScaledVector(camDir,Math.max(1,camHits[0].distance-.4));
+ camera.lookAt(camTarget);
  updateNPCs(dt);
  drawMinimap(dt);
  marker.rotation.y+=dt*.7;ring.material.emissiveIntensity=1+Math.sin(clock.elapsedTime*3)*.5;
