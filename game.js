@@ -482,7 +482,7 @@ function createDriveableCar(x,z){
   .setMass(1120).setFriction(.9).setRestitution(.08),body);
  return {root,body,collider,wheels,steer:0};
 }
-const playerCar=createDriveableCar(5.2,52);
+const playerCar=createDriveableCar(4.8,49);
 
 // Vehicle stays on its locally authored fallback mesh until a verified car asset is bundled.
 let driving=false;
