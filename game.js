@@ -770,7 +770,7 @@ Promise.allSettled([loadHumanTemplate(HUMAN_ASSETS.casual),loadHumanTemplate(HUM
     npcActors.forEach(actor=>{
       const role=(actor.userData.role||'').toLowerCase();
       const female=['chipera','artesana','vecina'].some(word=>role.includes(word));
-      if(!female) attachRealHuman(actor,gltf.scene,true,clips);
+      if(!female){actor.userData.staticPose=false;attachRealHuman(actor,gltf.scene,true,clips);}
       else actor.userData.staticPose=true;
     });
     console.info('Animaciones humanas:',clips.map(c=>c.name));
