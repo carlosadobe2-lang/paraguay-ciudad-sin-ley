@@ -1111,7 +1111,7 @@ function attachHuman(actor,gltf,height){
  actor.add(holder);
  if(label){label.position.set(0,height+.3,0);actor.add(label);}
  const mixer=new THREE.AnimationMixer(model),actions={};
- for(const name of ['idle','walk','run','talk']){
+ for(const name of ['idle','walk','run','talk','idle_breathe','walk_fast','run_fast','walk_start','walk_stop','run_start','run_stop','crouch_idle','crouch_in','crouch_out','turn_left_90','turn_right_90']){
   const clip=gltf.animations.find(c=>c.name.toLowerCase().replace(/[^a-z]/g,'').includes(name));
   if(clip)actions[name]=mixer.clipAction(clip);
  }
@@ -1227,7 +1227,7 @@ async function loadPeople(){
  const males=['male1','male2','male3'].map(n=>assets[n]).filter(Boolean);
  const females=['female1','female2','female3'].map(n=>assets[n]).filter(Boolean);
  policeModel=assets.police||null;
- const playerModel=assets['cc0-male']||males[0];
+ const playerModel=assets.male1||assets['cc0-male']||males[0];
  if(playerModel)attachHuman(playerAvatar,playerModel,HEIGHTS.m);
  npcActors.forEach((actor,index)=>{
   const g=gender(actor),pool=g==='f'?females:males;
