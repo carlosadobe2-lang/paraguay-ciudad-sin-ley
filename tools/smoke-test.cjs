@@ -19,12 +19,12 @@ const { chromium } = require('playwright');
     const desktop = await browser.newPage({ viewport: { width: 1365, height: 820 } });
     watch(desktop);
     await desktop.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await desktop.waitForFunction(() => document.querySelectorAll('canvas').length >= 2, { timeout: 60000 });
+    await desktop.waitForFunction(() => document.querySelectorAll('canvas').length >= 2, null, { timeout: 60000 });
     await desktop.click('#play');
     await desktop.waitForFunction(() => {
       const fps = document.getElementById('fps')?.textContent;
       return fps && fps !== '--';
-    }, { timeout: 30000 });
+    }, null, { timeout: 30000 });
     const desktopState = await desktop.evaluate(() => ({
       canvases: document.querySelectorAll('canvas').length,
       fps: document.getElementById('fps')?.textContent,
@@ -39,7 +39,7 @@ const { chromium } = require('playwright');
     });
     watch(mobile);
     await mobile.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await mobile.waitForFunction(() => document.querySelectorAll('canvas').length >= 2, { timeout: 60000 });
+    await mobile.waitForFunction(() => document.querySelectorAll('canvas').length >= 2, null, { timeout: 60000 });
     const touchControlsVisible = await mobile.locator('#touch-controls').evaluate(el => getComputedStyle(el).display !== 'none');
     if (!touchControlsVisible) throw new Error('Mobile touch controls are not visible');
     await mobile.click('#play');
