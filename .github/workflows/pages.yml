@@ -44,6 +44,16 @@ jobs:
                   raise SystemExit(f'Invalid GLB asset: {path} ({len(data)} bytes)')
               print(f'Validated {path}: {len(data):,} bytes')
           PY
+      - name: Download CC0 photogrammetry PBR street surfaces
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets/textures/asphalt assets/textures/concrete
+          curl -fL --retry 3 'https://ambientcg.com/get?file=Asphalt033_1K-JPG.zip' -o /tmp/asphalt.zip
+          curl -fL --retry 3 'https://ambientcg.com/get?file=Concrete046_1K-JPG.zip' -o /tmp/concrete.zip
+          unzip -oq /tmp/asphalt.zip -d assets/textures/asphalt
+          unzip -oq /tmp/concrete.zip -d assets/textures/concrete
+          find assets/textures -type f -maxdepth 3 -print
       - name: Build real Asuncion building footprints from OpenStreetMap
         run: python3 tools/build_asuncion_osm.py
       - name: Validate JavaScript syntax
