@@ -425,7 +425,24 @@ new GLTFLoader().load('./assets/vehicles/black-car.glb',gltf=>{
   model.position.y-=fitted.min.y;
   car.root.clear();car.root.add(model);car.wheels=[];
  }
- console.info('Sedán CC0 realista cargado para el tráfico.');
+ // Use the same realistic sedan as the player's drivable vehicle, with independently
+ // rotating and steering wheel meshes over the embedded static wheel surfaces.
+ const driveableModel=template.clone(true);
+ driveableModel.scale.setScalar(scale);
+ driveableModel.rotation.y=Math.PI/2;
+ const driveBounds=new THREE.Box3().setFromObject(driveableModel);
+ driveableModel.position.y-=driveBounds.min.y;
+ playerCar.root.clear();playerCar.root.add(driveableModel);playerCar.wheels=[];
+ const tireMaterial=new THREE.MeshStandardMaterial({color:0x101214,roughness:.94});
+ const hubMaterial=new THREE.MeshStandardMaterial({color:0x9ea5a4,metalness:.82,roughness:.24});
+ for(const xw of [-1.28,1.28])for(const zw of [-.78,.78]){
+  const wheel=new THREE.Group();wheel.position.set(xw,.35,zw);playerCar.root.add(wheel);
+  const tire=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.22,18),tireMaterial);tire.rotation.z=Math.PI/2;wheel.add(tire);
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.235,16),hubMaterial);hub.rotation.z=Math.PI/2;wheel.add(hub);
+  playerCar.wheels.push(wheel);
+ }
+ console.info('Sedán CC0 realista cargado para tráfico y conducción.');
+
 },undefined,error=>console.info('Se mantiene el tráfico local:',error));
 function updateTraffic(dt){
  for(const car of trafficCars){
@@ -439,7 +456,7 @@ function updateTraffic(dt){
  
 // One fully drivable vehicle using a dynamic Rapier rigid body.
 function createDriveableCar(x,z){
- const root=new THREE.Group();world.add(root);
+ const root=new THREE.Group();root.position.set(x,.05,z);world.add(root);
  const paint=new THREE.MeshStandardMaterial({color:0x596b73,metalness:.62,roughness:.28});
  const glass=new THREE.MeshPhysicalMaterial({color:0x172a31,metalness:.25,roughness:.12,clearcoat:1,clearcoatRoughness:.08});
  const rubber=new THREE.MeshStandardMaterial({color:0x111315,roughness:.96});
