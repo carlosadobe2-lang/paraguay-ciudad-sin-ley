@@ -1045,6 +1045,8 @@ function updateEnvironment(dt){
  sun.position.set(Math.cos(sunAngle)*120,Math.max(8,Math.sin(sunAngle)*150),70);
  sun.intensity=.18+daylight*3.0;
  hemi.intensity=.38+daylight*1.45;
+ scene.environmentIntensity=.18+daylight*.82;
+ if(scene.fog)scene.fog.density=isMobile?.0024:.0017;
  renderer.toneMappingExposure=.78+daylight*.34;
  for(const lamp of streetLampLights)lamp.intensity=(1-daylight)*1.8;
 }
@@ -1064,6 +1066,7 @@ function drawMinimap(dt){
  for(let n=-5;n<=5;n++){mapCtx.beginPath();mapCtx.moveTo(-320,n*44*scale);mapCtx.lineTo(320,n*44*scale);mapCtx.stroke();mapCtx.beginPath();mapCtx.moveTo(n*44*scale,-320);mapCtx.lineTo(n*44*scale,320);mapCtx.stroke();}
  mapCtx.fillStyle='#e7b94e';mapCtx.beginPath();mapCtx.arc(marker.position.x*scale,marker.position.z*scale,4,0,Math.PI*2);mapCtx.fill();
  mapCtx.fillStyle='#d9d4c6';for(const n of npcActors){mapCtx.beginPath();mapCtx.arc(n.position.x*scale,n.position.z*scale,1.8,0,Math.PI*2);mapCtx.fill();}
+ if(policeOfficer){mapCtx.fillStyle='#e45b4b';mapCtx.beginPath();mapCtx.arc(policeOfficer.position.x*scale,policeOfficer.position.z*scale,3.2,0,Math.PI*2);mapCtx.fill();}
  mapCtx.restore();
  mapCtx.save();mapCtx.translate(cx,cy);mapCtx.rotate(-player.yaw);
  mapCtx.fillStyle='#f4c45e';mapCtx.beginPath();mapCtx.moveTo(0,-9);mapCtx.lineTo(6,7);mapCtx.lineTo(0,4);mapCtx.lineTo(-6,7);mapCtx.closePath();mapCtx.fill();mapCtx.restore();
