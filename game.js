@@ -1032,14 +1032,17 @@ function attachHuman(actor,gltf,height){
  playAction(actor,'idle');
  if(!actor.userData.animationBroken)mixer.update(.17);
 }
-function playAction(actor,name,speed=1){
+function playAction(actor,name,speed=1,dt=1/60){
  if(actor.userData.animationBroken)return;
  const next=actor.userData.actions?.[name]||actor.userData.actions?.idle;
  if(!next)return;
  const active=actor.userData.active;
- if(next===active){next.timeScale=THREE.MathUtils.damp(next.timeScale,speed,5,1/60);return;}
- next.reset().setEffectiveTimeScale(speed).play();
- if(active)next.crossFadeFrom(active,.28,true);else next.fadeIn(.28);
+ if(next===active){next.setEffectiveTimeScale(THREE.MathUtils.damp(next.getEffectiveTimeScale(),speed,5,dt));return;}
+ // Explicit complementary fades are more reliable for clips exported from the
+ // Rocketbox/Blender pipeline than crossFadeFrom(..., warp=true), which can
+ // time-warp short clips almost to a standstill.
+ next.reset().setEffectiveTimeScale(speed).fadeIn(.22).play();
+ if(active)active.fadeOut(.22);
  actor.userData.active=next;
 }
 // Rotate a bone so the segment bone->child points along a world direction (independent of rig axes).
@@ -1169,7 +1172,7 @@ function updateNPCs(dt){
   const phase=u.walkPhase+=dt*(moving?6:1.5);
   if(u.human){
    if(visibleRange){
-    playAction(actor,moving?'walk':(near?'talk':'idle'),moving?u.speed/1.35:1);
+    playAction(actor,moving?'walk':(near?'talk':'idle'),moving?u.speed/1.35:1,dt);
     // Update visible rigs every rendered frame; 12–24 Hz stepping creates visibly robotic motion.
     u.mixer.update(dt);
     if(!u.active)proceduralHumanPose(actor,moving?'walk':(near?'talk':'idle'),phase);
@@ -1230,7 +1233,7 @@ function updatePolice(dt){
   policeOfficer.position.x+=dx/Math.max(dist,.001)*step;
   policeOfficer.position.z+=dz/Math.max(dist,.001)*step;
   policeOfficer.rotation.y=dampAngle(policeOfficer.rotation.y,Math.atan2(-dx,-dz),dt,8);
-  if(policeOfficer.userData.human)playAction(policeOfficer,'run',.8);
+  if(policeOfficer.userData.human)playAction(policeOfficer,'run',.8,dt);
   const phase=clock.elapsedTime*8;
   const limbs=policeOfficer.userData.limbs;
   if(limbs&&!policeOfficer.userData.human){limbs.legs[0].rotation.x=Math.sin(phase)*.5;limbs.legs[1].rotation.x=-Math.sin(phase)*.5;limbs.arms[0].rotation.x=-Math.sin(phase)*.3;limbs.arms[1].rotation.x=Math.sin(phase)*.3;}
@@ -1477,7 +1480,7 @@ function update(dt){
  }
  else if(player.climbing||player.punchTimer>0)playerAvatar.rotation.y=player.yaw;
  if(playerAvatar.userData.human){
-  playAction(playerAvatar,locomotion,locomotionRate);
+  playAction(playerAvatar,locomotion,locomotionRate,dt);
   playerAvatar.userData.mixer.update(dt);
   if(!playerAvatar.userData.active)proceduralHumanPose(playerAvatar,locomotion,clock.elapsedTime*locomotionRate*5.5);
   const forward=new THREE.Vector3(0,0,-1).applyQuaternion(playerAvatar.quaternion);
