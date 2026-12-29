@@ -77,6 +77,13 @@ cp "$rb/LICENSE.md" assets/characters/ROCKETBOX-LICENSE.md
 download_cc0_character() {
   local slug="$1" out="$2" url="https://grab3d.com/dl/$1-rigged/$1-rigged.glb"
   if curl -fsSL --retry 2 "$url" -o "$out" && [ "$(head -c 4 "$out")" = glTF ]; then
+    local optimized="$out.optimized.glb"
+    if blender --background --factory-startup --python-exit-code 1 --python blender/optimize_cc0_character.py -- "$out" "$optimized"; then
+      mv "$optimized" "$out"
+    else
+      echo "WARNING LOD optimization failed for $slug; retaining original CC0 GLB"
+      rm -f "$optimized"
+    fi
     python3 tools/inspect_glb.py "$out" && echo "CC0_CHARACTER_OK $slug"
   else
     echo "WARNING CC0 character unavailable: $slug; using MIT Rocketbox fallback"
