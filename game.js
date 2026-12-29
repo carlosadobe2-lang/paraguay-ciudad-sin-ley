@@ -786,6 +786,58 @@ function updateNPCs(dt){
  if(nearbyNPC&&!missionDone && storyStage===0)$('mission').innerHTML='<strong>'+nearbyNPC.userData.name+'</strong><br>'+nearbyNPC.userData.role+' · E para conversar';
 }
 let storyStage=0;
+let playerHealth=100,playerCash=250000,wantedLevel=0,wantedTimer=0,policeOfficer=null,policeHitCooldown=0,respawnTimer=0,hudRefresh=0;
+function updatePlayerHUD(){
+ $('health').textContent=Math.max(0,Math.round(playerHealth))+'%';
+ $('cash').textContent='₲ '+Math.round(playerCash).toLocaleString('es-PY');
+ const stars='★'.repeat(wantedLevel)+'☆'.repeat(3-wantedLevel);
+ const wantedEl=$('wanted-level');if(wantedEl)wantedEl.textContent=stars;
+}
+function raiseWanted(level=1){
+ wantedLevel=Math.min(3,Math.max(wantedLevel,level));wantedTimer=48;
+ updatePlayerHUD();toast('ALERTA: la policía fue avisada. Perdé de vista a la patrulla.');
+}
+function updatePolice(dt){
+ if(wantedLevel<=0){
+  if(policeOfficer){world.remove(policeOfficer);policeOfficer=null;}
+  return;
+ }
+ if(!policeOfficer){
+  policeOfficer=createPerson({name:'Agente',role:'Policía',shirt:'233b5b',pants:'17243a',hair:2,hat:true});
+  policeOfficer.position.copy(player.pos).add(new THREE.Vector3(18,0,14));
+  world.add(policeOfficer);
+ }
+ const dx=player.pos.x-policeOfficer.position.x,dz=player.pos.z-policeOfficer.position.z,dist=Math.hypot(dx,dz);
+ if(dist>1.65){
+  const step=Math.min(dist-1.55,(2.5+wantedLevel*.45)*dt);
+  policeOfficer.position.x+=dx/Math.max(dist,.001)*step;
+  policeOfficer.position.z+=dz/Math.max(dist,.001)*step;
+  policeOfficer.rotation.y=Math.atan2(-dx,-dz);
+  const phase=clock.elapsedTime*8;
+  const limbs=policeOfficer.userData.limbs;
+  if(limbs){limbs.legs[0].rotation.x=Math.sin(phase)*.5;limbs.legs[1].rotation.x=-Math.sin(phase)*.5;limbs.arms[0].rotation.x=-Math.sin(phase)*.3;limbs.arms[1].rotation.x=Math.sin(phase)*.3;}
+ } else if(policeHitCooldown<=0){
+  playerHealth=Math.max(0,playerHealth-(7+wantedLevel*2));policeHitCooldown=1.25;
+  toast('La policía te alcanzó. Alejate para escapar.');
+  updatePlayerHUD();
+ }
+ policeHitCooldown=Math.max(0,policeHitCooldown-dt);
+ wantedTimer-=dt;
+ if(wantedTimer<=0){wantedLevel=0;wantedTimer=0;updatePlayerHUD();toast('La búsqueda policial terminó.');}
+ if(playerHealth<=0&&respawnTimer<=0){
+  respawnTimer=3;toast('Te detuvieron. Regresás al último punto seguro.');
+ }
+ if(respawnTimer>0){
+  respawnTimer-=dt;
+  if(respawnTimer<=0){
+   playerHealth=100;wantedLevel=0;wantedTimer=0;
+   player.pos.set(0,0,52);playerBody.setTranslation({x:0,y:.92,z:52},true);
+   if(driving)exitVehicle();
+   updatePlayerHUD();saveGameNow();
+  }
+ }
+}
+
 const storyObjectives=[
  'Buscá a la chipera del centro y preguntale por el encargo.',
  'Encontrá a la artesana: conoce las historias de las calles.',
@@ -810,7 +862,7 @@ function talkToNPC(){
    storyStage=3;toast('Músico: “La guarania también es ciudad. Ahora llevá este recado hacia la Costanera.”');setStoryObjective();return;
   }
   if(storyStage===3 && role.includes('tereré')){
-   storyStage=4;toast('Vendedor: “Jaha, che ra’a. El barrio es de todos. Encargo cumplido.”');setStoryObjective();return;
+   storyStage=4;playerCash+=250000;playerHealth=Math.min(100,playerHealth+25);missionDone=true;toast('Vendedor: “Jaha, che ra’a. Encargo cumplido. Recompensa: ₲ 250.000.”');setStoryObjective();updatePlayerHUD();saveGameNow();return;
   }
   const lines=historic?
    (nearbyNPC===flores?'La guarania nació en 1925. La música también cuenta nuestra historia.':'La guitarra paraguaya puede contar historias sin decir una palabra.'):
@@ -832,13 +884,13 @@ let saveTimer=0;
 function saveGameNow(){
  try{
   const p=driving?playerCar.body.translation():player.pos;
-  localStorage.setItem('pcls-save',JSON.stringify({v:1,storyStage,x:p.x,y:0,z:p.z,updated:Date.now()}));
+  localStorage.setItem('pcls-save',JSON.stringify({v:1,storyStage,playerCash,playerHealth,x:p.x,y:0,z:p.z,updated:Date.now()}));
  }catch(error){console.info('Guardado local no disponible en este navegador.',error);}
 }
 try{
  const saved=JSON.parse(localStorage.getItem('pcls-save')||'null');
  if(saved?.v===1){
-  storyStage=THREE.MathUtils.clamp(Number(saved.storyStage)||0,0,4);
+  storyStage=THREE.MathUtils.clamp(Number(saved.storyStage)||0,0,4);\n  playerCash=THREE.MathUtils.clamp(Number(saved.playerCash)||250000,0,999999999);\n  playerHealth=THREE.MathUtils.clamp(Number(saved.playerHealth)||100,1,100);
   if(Number.isFinite(saved.x)&&Number.isFinite(saved.z)){
    player.pos.set(THREE.MathUtils.clamp(saved.x,-290,290),0,THREE.MathUtils.clamp(saved.z,-290,290));
    playerBody.setTranslation({x:player.pos.x,y:.92,z:player.pos.z},true);
@@ -869,7 +921,7 @@ function interact(){
  if(nearestVehicle()<6.2){enterVehicle();return;}
  talkToNPC();
 }
-function punch(){player.punchTimer=.32;const hit=npcActors.map(a=>({a,d:Math.hypot(a.position.x-player.pos.x,a.position.z-player.pos.z)})).filter(x=>x.d<2.7).sort((a,b)=>a.d-b.d)[0];if(hit){const dx=hit.a.position.x-player.pos.x,dz=hit.a.position.z-player.pos.z,len=Math.max(.001,Math.hypot(dx,dz));hit.a.position.x+=dx/len*2.2;hit.a.position.z+=dz/len*2.2;toast('Golpe: '+hit.a.userData.name+' retrocede.')}else toast('Puñetazo al aire.')}
+function punch(){player.punchTimer=.32;const hit=npcActors.map(a=>({a,d:Math.hypot(a.position.x-player.pos.x,a.position.z-player.pos.z)})).filter(x=>x.d<2.7).sort((a,b)=>a.d-b.d)[0];if(hit){const dx=hit.a.position.x-player.pos.x,dz=hit.a.position.z-player.pos.z,len=Math.max(.001,Math.hypot(dx,dz));hit.a.position.x+=dx/len*2.2;hit.a.position.z+=dz/len*2.2;raiseWanted(1);toast('Golpe: '+hit.a.userData.name+' retrocede. La policía fue alertada.')}else if(policeOfficer&&Math.hypot(policeOfficer.position.x-player.pos.x,policeOfficer.position.z-player.pos.z)<2.7){wantedTimer=48;toast('Golpeaste a un agente. La búsqueda continúa.')}else toast('Puñetazo al aire.')}
 function nearestClimbable(){let best=null,bestD=2.25;for(const b of buildingGroups){const box=new THREE.Box3().setFromObject(b);const x=THREE.MathUtils.clamp(player.pos.x,box.min.x,box.max.x),z=THREE.MathUtils.clamp(player.pos.z,box.min.z,box.max.z),d=Math.hypot(player.pos.x-x,player.pos.z-z);if(d<bestD&&player.pos.y<box.max.y+.2){best={box,d};bestD=d}}return best}
 $('play').onclick=()=>{$('start').style.display='none';renderer.domElement.requestPointerLock();toast('Distrito Centro cargado. ¡Bienvenido!')};
 
