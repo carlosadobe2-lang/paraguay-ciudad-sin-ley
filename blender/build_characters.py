@@ -138,8 +138,24 @@ def repaint_outfit(armature, meshes):
 def curve_sets(action):
     """F-curve collections of an action, for both layered (Blender 4.4+) and legacy actions."""
     if hasattr(action, 'layers') and len(action.layers):
-        return [bag.fcurves for layer in action.layers for strip in layer.strips for bag in strip.channelbags]
-    return [action.fcurves]
+        collections = []
+        for layer in action.layers:
+            for strip in layer.strips:
+                for bag in strip.channelbags:
+                    curves = getattr(bag, 'fcurves', None)
+                    if curves is not None:
+                        collections.append(curves)
+        return collections
+    curves = getattr(action, 'fcurves', None)
+    return [curves] if curves is not None else []
+
+def action_bone_names(action):
+    names = set()
+    for curves in curve_sets(action):
+        for curve in curves:
+            if curve.data_path.startswith('pose.bones['):
+                names.add(curve.data_path.split('pose.bones[', 1)[1].split(']', 1)[0].strip('"'))
+    return names
 
 def remove_root_motion(action):
     """The game moves the character itself, so strip the linear drift of every bone position."""
@@ -177,8 +193,17 @@ for name, folder in AVATARS.items():
     for clip, path in CLIPS.items():
         before = set(bpy.data.actions)
         imported = import_fbx(os.path.join(src, 'Assets', 'Animations', path.format(g=gender) + '.max.fbx'))
-        rig = next(o for o in imported if o.type == 'ARMATURE')
-        action = rig.animation_data.action
+        rig = next((o for o in imported if o.type == 'ARMATURE'), None)
+        action = rig.animation_data.action if rig and rig.animation_data else None
+        if action is None:
+            raise RuntimeError('Animation import produced no action: ' + clip + ' (' + path.format(g=gender) + ')')
+        source_bones = action_bone_names(action)
+        target_bones = {bone.name for bone in armature.data.bones}
+        shared_bones = source_bones & target_bones
+        if len(shared_bones) < 8:
+            raise RuntimeError('Animation rig does not match avatar for ' + clip + ': ' + str(len(shared_bones)) + ' shared bones')
+        if not any(len(curves) for curves in curve_sets(action)):
+            raise RuntimeError('Animation has no F-curves: ' + clip)
         for obj in imported:
             bpy.data.objects.remove(obj, do_unlink=True)
         for extra in set(bpy.data.actions) - before - {action}:
@@ -191,7 +216,11 @@ for name, folder in AVATARS.items():
         if getattr(action, 'slots', None):
             strip.action_slot = action.slots[0]
         track.mute = False
+    if len(armature.animation_data.nla_tracks) != len(CLIPS):
+        raise RuntimeError('Expected four animation tracks for ' + name)
     target = os.path.join(out, name + '.glb')
     bpy.ops.export_scene.gltf(filepath=target, export_format='GLB', export_animations=True,
                               export_animation_mode='NLA_TRACKS', export_image_format='AUTO')
-    print('CHARACTER_OK', name, os.path.getsize(target))
+    if not os.path.isfile(target) or os.path.getsize(target) < 100000:
+        raise RuntimeError('GLB export missing or unexpectedly small: ' + target)
+    print('CHARACTER_OK', name, os.path.getsize(target), 'tracks', len(armature.animation_data.nla_tracks))
