@@ -313,6 +313,40 @@ function car(x,z,color,rot=0){
  physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(2.02,.62,.91).setFriction(.85),staticBody);
 }
 for(let i=0;i<14;i++)car(-19+(i%4)*2.5,-115+Math.floor(i/4)*55,[0x9e3930,0xaaa99d,0x345b78,0x6b795b][i%4],i%2?Math.PI/2:0);
+
+// Living street traffic: lightweight animated vehicles on the main avenue.
+const trafficCars=[];
+function createTrafficCar(x,z,direction,color,speed){
+ const root=new THREE.Group();root.position.set(x,.02,z);root.rotation.y=direction>0?-Math.PI/2:Math.PI/2;world.add(root);
+ const paint=new THREE.MeshStandardMaterial({color,metalness:.42,roughness:.34});
+ const glass=new THREE.MeshPhysicalMaterial({color:0x172a31,metalness:.15,roughness:.16,clearcoat:.8});
+ const rubber=new THREE.MeshStandardMaterial({color:0x111315,roughness:.95});
+ cube(root,0,.72,0,4.15,.82,1.9,paint);
+ cube(root,0,1.28,-.08,2.3,.66,1.58,glass);
+ cube(root,0,1.28,.78,.12,.42,.08,mats.white,false);
+ cube(root,-1.95,.72,-.58,.08,.23,.42,mats.yellow,false);
+ cube(root,1.95,.72,-.58,.08,.23,.42,mats.yellow,false);
+ const wheels=[];
+ for(const wx of [-1.28,1.28])for(const wz of [-.94,.94]){
+  const wheel=new THREE.Group();wheel.position.set(wx,.38,wz);root.add(wheel);
+  const tire=new THREE.Mesh(new THREE.CylinderGeometry(.37,.37,.22,14),rubber);tire.rotation.z=Math.PI/2;wheel.add(tire);wheels.push(tire);
+ }
+ trafficCars.push({root,wheels,direction,speed,z,phase:Math.random()*6});
+}
+for(let i=0;i<(isMobile?4:8);i++){
+ const dir=i%2?1:-1;
+ const lane=dir>0?-3.8:3.8;
+ createTrafficCar((i*71-230),lane,dir,[0x9e3930,0xc1c1b8,0x345b78,0x6b795b,0x252a2d,0xb38b43][i%6],7.5+(i%4)*1.8);
+}
+function updateTraffic(dt){
+ for(const car of trafficCars){
+  car.root.position.x+=car.direction*car.speed*dt;
+  if(car.root.position.x>310)car.root.position.x=-310;
+  if(car.root.position.x< -310)car.root.position.x=310;
+  for(const wheel of car.wheels)wheel.rotation.x+=car.speed*dt/.37;
+ }
+}
+
  
 // One fully drivable vehicle using a dynamic Rapier rigid body.
 function createDriveableCar(x,z){
@@ -719,7 +753,6 @@ function updateNPCs(dt){
   actor.userData.physicsBody?.setNextKinematicTranslation({x:p.x,y:1.0,z:p.z});
   const moving=dist>.8,phase=actor.userData.walkPhase+=dt*(moving?7:1.5);
   const limbs=actor.userData.limbs;
-  if(actor.userData.mixer) actor.userData.mixer.update(dt);
   if(!actor.userData.referenceModel){
    limbs.legs[0].rotation.x=moving?Math.sin(phase)*.48:0;limbs.legs[1].rotation.x=moving?-Math.sin(phase)*.48:0;
    limbs.arms[0].rotation.x=moving?-Math.sin(phase)*.35:Math.sin(phase)*.035;
@@ -796,8 +829,47 @@ function nearestClimbable(){let best=null,bestD=2.25;for(const b of buildingGrou
 $('play').onclick=()=>{$('start').style.display='none';renderer.domElement.requestPointerLock();toast('Distrito Centro cargado. ¡Bienvenido!')};
 
 const clock=new THREE.Clock();let frames=0,last=performance.now();
+
+// Slow daylight cycle: warm Paraguayan afternoon gradually transitions to evening.
+let dayClock=0;
+const skyDay=new THREE.Color(0xa8c0c8),skyDusk=new THREE.Color(0x8b7180),skyNight=new THREE.Color(0x101b2c);
+const hemi=scene.children.find(o=>o.isHemisphereLight);
+function updateEnvironment(dt){
+ dayClock=(dayClock+dt/540)%1;
+ const sunAngle=dayClock*Math.PI*2-Math.PI/2;
+ const daylight=THREE.MathUtils.clamp((Math.sin(sunAngle)+.12)/.72,0,1);
+ const dusk=1-Math.min(1,Math.abs(daylight-.45)*2.2);
+ const sky=new THREE.Color().copy(skyNight).lerp(skyDusk,dusk*.55).lerp(skyDay,daylight);
+ scene.background.copy(sky);scene.fog.color.copy(sky);
+ sun.position.set(Math.cos(sunAngle)*120,Math.max(8,Math.sin(sunAngle)*150),70);
+ sun.intensity=.18+daylight*3.0;
+ hemi.intensity=.38+daylight*1.45;
+ renderer.toneMappingExposure=.78+daylight*.34;
+}
+
+
+// Compact live district map (schematic streets, player, mission and nearby people).
+const mapCanvas=$('minimap'),mapCtx=mapCanvas.getContext('2d');
+let mapTick=0;
+function drawMinimap(dt){
+ mapTick+=dt;if(mapTick<.12)return;mapTick=0;
+ const w=mapCanvas.width,h=mapCanvas.height,cx=w/2,cy=h/2,scale=.43;
+ mapCtx.clearRect(0,0,w,h);
+ mapCtx.fillStyle='rgba(12,19,20,.82)';mapCtx.beginPath();mapCtx.arc(cx,cy,68,0,Math.PI*2);mapCtx.fill();
+ mapCtx.save();mapCtx.beginPath();mapCtx.arc(cx,cy,68,0,Math.PI*2);mapCtx.clip();
+ mapCtx.translate(cx-player.pos.x*scale,cy-player.pos.z*scale);
+ mapCtx.strokeStyle='#7c8179';mapCtx.lineWidth=5;
+ for(let n=-5;n<=5;n++){mapCtx.beginPath();mapCtx.moveTo(-320,n*44*scale);mapCtx.lineTo(320,n*44*scale);mapCtx.stroke();mapCtx.beginPath();mapCtx.moveTo(n*44*scale,-320);mapCtx.lineTo(n*44*scale,320);mapCtx.stroke();}
+ mapCtx.fillStyle='#e7b94e';mapCtx.beginPath();mapCtx.arc(marker.position.x*scale,marker.position.z*scale,4,0,Math.PI*2);mapCtx.fill();
+ mapCtx.fillStyle='#d9d4c6';for(const n of npcActors){mapCtx.beginPath();mapCtx.arc(n.position.x*scale,n.position.z*scale,1.8,0,Math.PI*2);mapCtx.fill();}
+ mapCtx.restore();
+ mapCtx.save();mapCtx.translate(cx,cy);mapCtx.rotate(-player.yaw);
+ mapCtx.fillStyle='#f4c45e';mapCtx.beginPath();mapCtx.moveTo(0,-9);mapCtx.lineTo(6,7);mapCtx.lineTo(0,4);mapCtx.lineTo(-6,7);mapCtx.closePath();mapCtx.fill();mapCtx.restore();
+}
+
 function update(dt){
- if(driving){updateVehicle(dt);updateNPCs(dt);return;}
+ updateEnvironment(dt);updateTraffic(dt);
+ if(driving){updateVehicle(dt);updateNPCs(dt);drawMinimap(dt);return;}
  const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
  const r=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));
  const move=new THREE.Vector3();
@@ -832,6 +904,7 @@ function update(dt){
  const camOffset=new THREE.Vector3(Math.sin(player.yaw)*6.4,player.climbing?2.7:3.0+player.pitch*1.8,Math.cos(player.yaw)*6.4);
  camera.position.copy(player.pos).add(camOffset);camera.lookAt(player.pos.x,player.pos.y+1.45,player.pos.z);
  updateNPCs(dt);
+ drawMinimap(dt);
  marker.rotation.y+=dt*.7;ring.material.emissiveIntensity=1+Math.sin(clock.elapsedTime*3)*.5;
  if(!nearbyNPC&&player.pos.distanceTo(marker.position)<6&&!missionDone)$('mission').innerHTML='<strong>INTERACTUAR</strong><br>Presioná E para revisar el punto.';
 }
