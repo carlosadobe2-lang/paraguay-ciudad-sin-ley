@@ -470,15 +470,19 @@ function dressVehicle(v,slug,line){
   const c=box.getCenter(new THREE.Vector3());holder.position.set(-c.x,-box.min.y,-c.z);
   holder.updateMatrixWorld(true);
   model.traverse(o=>{if(o.isMesh){o.castShadow=!isMobile;o.receiveShadow=true;}});
+  // Keep the procedural wheel assemblies as a fallback for static GLBs without separate wheel nodes.
+  const fallbackWheels=v.wheels.map(w=>w.steer);
   const found=[];
   model.traverse(o=>{if(/wheel/i.test(o.name)&&!/steering/i.test(o.name)){for(let p=o.parent;p;p=p.parent)if(found.includes(p))return;found.push(o);}});
-  const wheels=found.length===4?found.map(node=>{
+  const modelWheels=found.length===4?found.map(node=>{
    const wb=new THREE.Box3().setFromObject(node),centre=wb.getCenter(new THREE.Vector3()),r=Math.max(.2,(wb.max.y-wb.min.y)/2);
    const parent=node.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
    return {node,r,front:centre.x>0,base:node.quaternion.clone(),angle:0,axle:new THREE.Vector3(0,0,1).applyQuaternion(parent),up:new THREE.Vector3(0,1,0).applyQuaternion(parent)};
   }):[];
   const height=box.max.y-box.min.y;
-  v.root.clear();v.root.add(holder);v.wheels.length=0;v.wheels.push(...wheels);
+  v.root.clear();v.root.add(holder);
+  if(modelWheels.length===4){v.wheels.length=0;v.wheels.push(...modelWheels);}
+  else for(const wheel of fallbackWheels)v.root.add(wheel);
   if(line){
    const plate=signMaterial('LÍNEA '+line,'#101214','#ffd36a');
    for(const s of [-1,1]){const p=new THREE.Mesh(new THREE.PlaneGeometry(1.6,.34),plate);p.position.set(s*(v.len/2+.02),height*.86,0);p.rotation.y=s*Math.PI/2;v.root.add(p);}
