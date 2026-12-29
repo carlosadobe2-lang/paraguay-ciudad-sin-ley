@@ -249,9 +249,168 @@ ring.rotation.x=Math.PI/2;ring.position.y=.22;marker.add(ring);
 const beam=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,7,8),new THREE.MeshBasicMaterial({color:0xffd04c,transparent:true,opacity:.38}));
 beam.position.y=3.5;marker.add(beam);
 
+// Human characters: smooth anatomical forms, procedural textile/skin maps and layered clothing.
+function fabricTexture(base,seed=1){
+ const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+ x.fillStyle=base;x.fillRect(0,0,128,128);
+ let s=seed;const rand=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
+ for(let i=0;i<1700;i++){const v=rand();x.fillStyle=v>.5?'#ffffff18':'#00000018';x.fillRect(rand()*128,rand()*128,1+rand()*2,1);}
+ for(let i=0;i<128;i+=8){x.fillStyle='#ffffff0a';x.fillRect(0,i,128,1)}
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=maxAniso;return t;
+}
+function cloth(hex,seed){return new THREE.MeshStandardMaterial({map:fabricTexture('#'+hex,seed),roughness:.94})}
+function skinMaterial(tone){
+ const c=document.createElement('canvas');c.width=128;c.height=128;const x=c.getContext('2d');
+ x.fillStyle=tone;x.fillRect(0,0,128,128);
+ for(let i=0;i<650;i++){x.fillStyle=i%2?'#ffffff0b':'#48291b0c';x.beginPath();x.arc(Math.random()*128,Math.random()*128,Math.random()*1.6,0,Math.PI*2);x.fill()}
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+ return new THREE.MeshStandardMaterial({map:t,roughness:.88});
+}
+const skinTones=['#b87953','#9d6247','#d09a70','#784b38','#bd8866','#e0b28c'];
+const hairTones=[0x211914,0x34251e,0x51402f,0x191817,0x77736a];
+const eyeMat=new THREE.MeshStandardMaterial({color:0x241b17,roughness:.5});
+const whiteEye=new THREE.MeshStandardMaterial({color:0xf0e7d8,roughness:.6});
+const shoeMat=new THREE.MeshStandardMaterial({color:0x282725,roughness:.9});
+const sphereGeo=new THREE.SphereGeometry(1,20,16);
+const capsuleGeo=new THREE.CapsuleGeometry(.16,.55,5,10);
+function ellipsoid(parent,material,pos,scale,geo=sphereGeo){
+ const m=new THREE.Mesh(geo,material);m.position.set(...pos);m.scale.set(...scale);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+function createPerson({name='Vecino',role='Vecina',skin=0,shirt='476c55',pants='343b43',hair=0,hat=false,gender='m',historic=false,prop='none'}={}){
+ const root=new THREE.Group();root.userData={name,role,historic};
+ const sk=skinMaterial(skinTones[skin%skinTones.length]), top=cloth(shirt,skin+4), bottom=cloth(pants,skin+8);
+ const hairMat=new THREE.MeshStandardMaterial({color:hairTones[hair%hairTones.length],roughness:1});
+ const body=ellipsoid(root,top,[0,1.34,0],[.34,.49,.22]);
+ ellipsoid(root,sk,[0,1.91,0],[.255,.31,.245]);
+ ellipsoid(root,sk,[0,1.62,0],[.12,.17,.13]);
+ // ears and facial features face forward along local -Z
+ for(const side of [-1,1]){
+  ellipsoid(root,sk,[side*.255,1.92,-.005],[.055,.09,.045]);
+  ellipsoid(root,whiteEye,[side*.092,1.965,-.218],[.047,.034,.018]);
+  ellipsoid(root,eyeMat,[side*.092,1.965,-.237],[.019,.025,.012]);
+ }
+ ellipsoid(root,sk,[0,1.89,-.255],[.045,.075,.045]);
+ ellipsoid(root,new THREE.MeshStandardMaterial({color:0x794637,roughness:1}),[0,1.79,-.226],[.075,.018,.018]);
+ // Hair cap and rear hair; optional everyday cap / hat
+ ellipsoid(root,hairMat,[0,2.13,.015],[.265,.16,.255]);
+ ellipsoid(root,hairMat,[0,1.98,.19],[.23,.22,.09]);
+ if(hat){
+  const hatMat=new THREE.MeshStandardMaterial({color:historic?0x2c2924:0x9a8359,roughness:.94});
+  ellipsoid(root,hatMat,[0,2.19,0],[.28,.075,.27]);
+  ellipsoid(root,hatMat,[0,2.15,-.035],[.34,.035,.32]);
+ }
+ // Neck and articulated shoulders/hips
+ const arms=[],legs=[];
+ for(const side of [-1,1]){
+  const shoulder=new THREE.Group();shoulder.position.set(side*.36,1.62,0);root.add(shoulder);
+  const upper=ellipsoid(shoulder,top,[0,-.27,0],[.13,.34,.14],capsuleGeo);
+  ellipsoid(shoulder,sk,[0,-.62,-.01],[.105,.105,.105]);
+  const hip=new THREE.Group();hip.position.set(side*.17,1.02,0);root.add(hip);
+  ellipsoid(hip,bottom,[0,-.31,0],[.145,.39,.15],capsuleGeo);
+  ellipsoid(hip,shoeMat,[0,-.69,-.055],[.14,.09,.23]);
+  arms.push(shoulder);legs.push(hip);
+ }
+ // Outfit details: collar, belt, pockets, shirt seams
+ ellipsoid(root,top,[0,1.72,-.12],[.17,.11,.12]);
+ const beltMat=new THREE.MeshStandardMaterial({color:0x30251c,roughness:.85});
+ const belt=new THREE.Mesh(new THREE.TorusGeometry(.245,.025,6,20),beltMat);belt.position.set(0,1.05,0);belt.rotation.x=Math.PI/2;root.add(belt);
+ if(gender==='f'){
+  // Long skirt layer over legs
+  const skirt=new THREE.Mesh(new THREE.CylinderGeometry(.22,.42,.62,18),bottom);skirt.position.y=.75;skirt.castShadow=true;root.add(skirt);
+ }
+ if(role==='vendedora'||role==='chipera'){
+  const apron=ellipsoid(root,cloth('d6c9ae',22),[0,1.12,-.02],[.3,.43,.025]);apron.position.z=-.2;
+ }
+ if(prop==='terere'){
+  const thermos=ellipsoid(root,new THREE.MeshStandardMaterial({color:0x9b9d94,metalness:.65,roughness:.28}),[.48,.94,-.12],[.12,.34,.12]);
+  const mate=ellipsoid(root,new THREE.MeshStandardMaterial({color:0x76502d,roughness:.8}),[-.43,1.0,-.2],[.12,.11,.12]);
+  const straw=cylinder(root,-.42,1.17,-.2,.012,.012,.22,balconyMat,6);
+ }
+ if(prop==='guitar'){
+  const wood=new THREE.MeshStandardMaterial({color:0x92552c,roughness:.6});
+  ellipsoid(root,wood,[.42,1.02,-.12],[.2,.28,.075]);
+  cube(root,.42,1.34,-.12,.07,.55,.07,wood);
+ }
+ if(prop==='basket'){
+  const basket=new THREE.MeshStandardMaterial({color:0x987144,roughness:1});
+  ellipsoid(root,basket,[.42,.92,-.1],[.27,.2,.2]);
+ }
+ root.userData.limbs={arms,legs};root.userData.walkPhase=Math.random()*6.28;
+ return root;
+}
+const citizenTypes=[
+ {role:'vendedor de tereré',shirt:'4d7762',pants:'343d42',prop:'terere',hat:true},
+ {role:'chipera',shirt:'b64f39',pants:'493b36',prop:'basket',gender:'f',hat:true},
+ {role:'estudiante',shirt:'d7d0bb',pants:'263b57',hair:1},
+ {role:'motociclista',shirt:'292e35',pants:'3a3936',hair:0},
+ {role:'albañil',shirt:'c28c4b',pants:'5b5141',hat:true},
+ {role:'músico',shirt:'394c67',pants:'28282a',prop:'guitar'},
+ {role:'artesana',shirt:'9b594b',pants:'55443a',gender:'f',prop:'basket'},
+ {role:'vecina',shirt:'657c72',pants:'544a44',gender:'f'},
+ {role:'lustrabotas',shirt:'66513d',pants:'292c32'},
+ {role:'funcionario',shirt:'c9c4b3',pants:'38404a'}
+];
+const npcGroup=new THREE.Group();world.add(npcGroup);const npcActors=[];
+function makeNPC(data,x,z,index){
+ const type=citizenTypes[index%citizenTypes.length];
+ const actor=createPerson({...type,...data});
+ actor.position.set(x,0,z);actor.rotation.y=Math.random()*Math.PI*2;
+ actor.userData.origin=new THREE.Vector3(x,0,z);
+ actor.userData.target=new THREE.Vector3(x+(Math.random()-.5)*8,0,z+(Math.random()-.5)*8);
+ actor.userData.speed=.35+Math.random()*.42;
+ npcGroup.add(actor);npcActors.push(actor);return actor;
+}
+for(let i=0;i<(isMobile?16:28);i++){
+ let x,z,tries=0;
+ do{x=(Math.random()-.5)*118;z=18+(Math.random()-.5)*118;tries++}
+ while(tries<30&&(Math.abs(x%44)<9||Math.abs(z%44)<9||Math.hypot(x,z-52)<11));
+ makeNPC({},x,z,i);
+}
+// Historical encounters are respectful, clearly labelled artistic reconstructions, not photoreal likeness claims.
+const flores=makeNPC({name:'José Asunción Flores',role:'Compositor · creador de la guarania',shirt:'292f36',pants:'24272b',hair:1,hat:false,historic:true,prop:'guitar'},-5,23,5);
+const mangore=makeNPC({name:'Agustín Pío Barrios “Mangoré”',role:'Guitarrista y compositor',shirt:'6b4b36',pants:'282b31',hair:2,historic:true,prop:'guitar'},5,23,5);
+function namePlate(actor){
+ const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d);
+ ctx.fillStyle=actor.userData.historic?'#6b4b20dd':'#14201ddd';ctx.fillRect(0,0,512,96);
+ ctx.fillStyle='#f5e8cb';ctx.font='bold 29px Arial';ctx.textAlign='center';ctx.fillText(actor.userData.name,256,39);
+ ctx.fillStyle='#e3bb69';ctx.font='20px Arial';ctx.fillText(actor.userData.role,256,70);
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+ s.position.set(0,2.65,0);s.scale.set(3.5,.66,1);actor.add(s);return s;
+}
+npcActors.forEach(namePlate);
+const playerAvatar=createPerson({name:'Protagonista',role:'Jugador',shirt:'273d4b',pants:'292e35',hair:1});
+world.add(playerAvatar);
+let nearbyNPC=null;
+function updateNPCs(dt){
+ for(const actor of npcActors){
+  const p=actor.position,t=actor.userData.target;
+  const dx=t.x-p.x,dz=t.z-p.z,dist=Math.hypot(dx,dz);
+  if(dist<.65||dist>14){actor.userData.target.set(actor.userData.origin.x+(Math.random()-.5)*9,0,actor.userData.origin.z+(Math.random()-.5)*9)}
+  else {p.x+=dx/dist*actor.userData.speed*dt;p.z+=dz/dist*actor.userData.speed*dt;actor.rotation.y=Math.atan2(-dx,-dz)}
+  const moving=dist>.8,phase=actor.userData.walkPhase+=dt*(moving?7:1.5);
+  const limbs=actor.userData.limbs;
+  limbs.legs[0].rotation.x=moving?Math.sin(phase)*.48:0;limbs.legs[1].rotation.x=moving?-Math.sin(phase)*.48:0;
+  limbs.arms[0].rotation.x=moving?-Math.sin(phase)*.35:Math.sin(phase)*.035;
+  limbs.arms[1].rotation.x=moving?Math.sin(phase)*.35:-Math.sin(phase)*.035;
+ }
+ let best=5;nearbyNPC=null;
+ for(const actor of npcActors){const d=player.pos.distanceTo(new THREE.Vector3(actor.position.x,1.5,actor.position.z));if(d<best){best=d;nearbyNPC=actor}}
+ if(nearbyNPC&&!missionDone)$('mission').innerHTML='<strong>'+nearbyNPC.userData.name+'</strong><br>'+nearbyNPC.userData.role+' · E para conversar';
+}
+function talkToNPC(){
+ if(nearbyNPC){const lines=nearbyNPC.userData.historic?
+  (nearbyNPC===flores?'La guarania nació en 1925. La música también cuenta nuestra historia.':'La guitarra paraguaya puede contar historias sin decir una palabra.'):
+  ['¿Mba’éichapa? ¿Un tereré para este calor?','Acá nos conocemos todos, nde.','El colectivo pasa cuando quiere, ¡jaha!','Hay chipita calentita, recién salida.','¿Escuchaste la guarania que suena en la plaza?'][Math.floor(Math.random()*5)];
+  toast(lines);
+ } else if(player.pos.distanceTo(marker.position)<5){missionDone=true;$('mission').innerHTML='<strong>OBJETIVO ACTUALIZADO</strong><br>Encontrá al contacto en el centro.';toast('Encargo aceptado. El centro no perdona.')}
+ else toast('No hay nadie cerca para conversar.');
+}
+
 // Player / input / movement
-const player={pos:new THREE.Vector3(0,1.7,52),yaw:0,pitch:0,vel:new THREE.Vector3(),grounded:true};
-camera.position.copy(player.pos);
+const player={pos:new THREE.Vector3(0,0,52),yaw:0,pitch:0,vel:new THREE.Vector3(),grounded:true};
+playerAvatar.position.copy(player.pos);
+camera.position.set(0,3.6,60);camera.lookAt(0,1.4,52);
 const keys={};let locked=false,missionDone=false;
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')interact()});
 addEventListener('keyup',e=>keys[e.code]=false);
@@ -259,10 +418,7 @@ renderer.domElement.addEventListener('click',()=>{if($('start').style.display===
 document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);
 document.addEventListener('mousemove',e=>{if(locked){player.yaw-=e.movementX*.0022;player.pitch=THREE.MathUtils.clamp(player.pitch-e.movementY*.002,-1.35,1.35)}});
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2500)}
-function interact(){
- if(player.pos.distanceTo(marker.position)<5){missionDone=true;$('mission').innerHTML='<strong>OBJETIVO ACTUALIZADO</strong><br>Encontrá al contacto en el centro.';toast('Encargo aceptado. El centro no perdona.')}
- else toast('No hay nada para interactuar cerca.');
-}
+function interact(){talkToNPC();}
 $('play').onclick=()=>{$('start').style.display='none';renderer.domElement.requestPointerLock();toast('Distrito Centro cargado. ¡Bienvenido!')};
 
 const clock=new THREE.Clock();let frames=0,last=performance.now();
@@ -273,13 +429,19 @@ function update(dt){
  if(keys.KeyW)move.add(f);if(keys.KeyS)move.sub(f);if(keys.KeyD)move.add(r);if(keys.KeyA)move.sub(r);
  if(move.lengthSq())move.normalize();
  player.pos.addScaledVector(move,(keys.ShiftLeft||keys.ShiftRight?12:6.5)*dt);
+ playerAvatar.position.copy(player.pos);if(move.lengthSq())player.yaw=Math.atan2(-move.x,-move.z);
  if(keys.Space&&player.grounded){player.vel.y=7;player.grounded=false}
  player.vel.y-=19*dt;player.pos.y+=player.vel.y*dt;
- if(player.pos.y<1.7){player.pos.y=1.7;player.vel.y=0;player.grounded=true}
+ if(player.pos.y<0){player.pos.y=0;player.vel.y=0;player.grounded=true}
  player.pos.x=THREE.MathUtils.clamp(player.pos.x,-300,300);player.pos.z=THREE.MathUtils.clamp(player.pos.z,-300,300);
- camera.position.copy(player.pos);camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
+ playerAvatar.position.copy(player.pos);playerAvatar.rotation.y=player.yaw+Math.PI;
+ const running=move.lengthSq()>0,phase=clock.elapsedTime*(keys.ShiftLeft||keys.ShiftRight?12:8);
+ const limbs=playerAvatar.userData.limbs;limbs.legs[0].rotation.x=running?Math.sin(phase)*.58:0;limbs.legs[1].rotation.x=running?-Math.sin(phase)*.58:0;limbs.arms[0].rotation.x=running?-Math.sin(phase)*.42:0;limbs.arms[1].rotation.x=running?Math.sin(phase)*.42:0;
+ const camOffset=new THREE.Vector3(Math.sin(player.yaw)*7.2,3.4+player.pitch*2,Math.cos(player.yaw)*7.2);
+ camera.position.copy(player.pos).add(camOffset);camera.lookAt(player.pos.x,player.pos.y+1.45,player.pos.z);
+ updateNPCs(dt);
  marker.rotation.y+=dt*.7;ring.material.emissiveIntensity=1+Math.sin(clock.elapsedTime*3)*.5;
- if(player.pos.distanceTo(marker.position)<6&&!missionDone)$('mission').innerHTML='<strong>INTERACTUAR</strong><br>Presioná E para revisar el punto.';
+ if(!nearbyNPC&&player.pos.distanceTo(marker.position)<6&&!missionDone)$('mission').innerHTML='<strong>INTERACTUAR</strong><br>Presioná E para revisar el punto.';
 }
 function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);
