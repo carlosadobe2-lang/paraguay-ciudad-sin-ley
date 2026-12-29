@@ -17,8 +17,10 @@ CLIPS = {
 
 def import_fbx(path):
     before = set(bpy.data.objects)
-    # Blender 5.x needs directory + files; older versions accept them too.
-    bpy.ops.import_scene.fbx(filepath=path, directory=os.path.dirname(path), files=[{'name': os.path.basename(path)}])
+    if bpy.app.version >= (4, 5):
+        bpy.ops.wm.fbx_import(filepath=path)  # built-in importer (the old add-on is broken on 5.0)
+    else:
+        bpy.ops.import_scene.fbx(filepath=path)
     return [o for o in bpy.data.objects if o not in before]
 
 def load_image(path, data=False):
