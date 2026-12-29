@@ -416,21 +416,30 @@ function instancedTrees(count){
  }
  trunks.count=crowns.count=used;trunks.castShadow=highTier;crowns.castShadow=false;world.add(trunks,crowns);
 }
-instancedTrees(isMobile?100:220);
+instancedTrees(isMobile?48:100);
 
 // Utility poles, transformers, and overhead cable bundles.
 const poleMat=new THREE.MeshStandardMaterial({color:0x665a48,roughness:1});
 const wireMat=new THREE.LineBasicMaterial({color:0x242b2d,transparent:true,opacity:.72});
-for(let i=-4;i<=4;i++){
+// Utility poles are instanced: one draw call per component instead of hundreds.
+const polePositions=[];
+for(let i=-3;i<=3;i++){
  const z=i*44+11;
- for(let x=-190;x<=190;x+=38){
-  cylinder(world,x,5.3,z,.16,.22,10.6,poleMat,7);
-  const poleBody=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,5.3,z));
-  physicsWorld.createCollider(RAPIER.ColliderDesc.cylinder(5.25,.18).setFriction(.7),poleBody);
-  cube(world,x,10.3,z,.95,.16,.18,mats.rust);
-  cube(world,x,11.1,z,.42,.9,.4,mats.dark);
- }
+ for(let x=-165;x<=165;x+=55)polePositions.push([x,z]);
 }
+const poleDummy=new THREE.Object3D();
+const poleInstances=new THREE.InstancedMesh(new THREE.CylinderGeometry(.18,.22,10.6,7),poleMat,polePositions.length);
+const crossInstances=new THREE.InstancedMesh(boxGeo,mats.rust,polePositions.length);
+const transformerInstances=new THREE.InstancedMesh(boxGeo,mats.dark,polePositions.length);
+polePositions.forEach(([x,z],i)=>{
+ poleDummy.position.set(x,5.3,z);poleDummy.updateMatrix();poleInstances.setMatrixAt(i,poleDummy.matrix);
+ poleDummy.position.set(x,10.3,z);poleDummy.scale.set(.95,.16,.18);poleDummy.updateMatrix();crossInstances.setMatrixAt(i,poleDummy.matrix);
+ poleDummy.position.set(x,11.1,z);poleDummy.scale.set(.42,.9,.4);poleDummy.updateMatrix();transformerInstances.setMatrixAt(i,poleDummy.matrix);
+ const body=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,5.3,z));
+ physicsWorld.createCollider(RAPIER.ColliderDesc.cylinder(5.25,.18).setFriction(.7),body);
+});
+poleInstances.castShadow=highTier;crossInstances.castShadow=highTier;transformerInstances.castShadow=highTier;
+world.add(poleInstances,crossInstances,transformerInstances);
 for(let z=-165;z<=165;z+=44){
  const pts=[];for(let x=-190;x<=190;x+=10)pts.push(new THREE.Vector3(x,10.6-Math.sin((x+190)/380*Math.PI)*1.3,z));
  const wire=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),wireMat);world.add(wire);
@@ -448,7 +457,7 @@ for(let i=-3;i<=3;i++){
   cylinder(world,x,3.1,z,.085,.11,6.2,lampMetal,8);
   const arm=cube(world,x+1.0,6.05,z,.12,.12,.95,lampMetal);arm.rotation.z=-.12;
   const lamp=cube(world,x+1.38,5.94,z,.42,.15,.3,lampGlow,false);
-  const light=new THREE.PointLight(0xffc77b,0,24,2);light.position.set(x+1.38,5.7,z);world.add(light);streetLampLights.push(light);
+  if(highTier){const light=new THREE.PointLight(0xffc77b,0,18,2);light.position.set(x+1.38,5.7,z);world.add(light);streetLampLights.push(light);}
  }
 }
 
@@ -463,7 +472,7 @@ streetPlate=(label)=>{
  if(!streetPlateMaterials.has(label))streetPlateMaterials.set(label,createStreetPlateMaterial(label));
  return streetPlateMaterials.get(label);
 };
-for(let ix=-2;ix<=2;ix++)for(let iz=-2;iz<=2;iz++){const n=(ix+2)*5+(iz+2);cornerStreetSign(ix*44+9,iz*44+9,streetNames[(n*2)%streetNames.length],streetNames[(n*2+1)%streetNames.length]);}
+for(let ix=-1;ix<=1;ix++)for(let iz=-1;iz<=1;iz++){const n=(ix+1)*3+(iz+1);cornerStreetSign(ix*44+9,iz*44+9,streetNames[(n*2)%streetNames.length],streetNames[(n*2+1)%streetNames.length]);}
 
 // A few parked compact cars with colored bodywork and glass.
 function car(x,z,color,rot=0){
@@ -479,7 +488,7 @@ function car(x,z,color,rot=0){
   .setTranslation(x,.72,z).setRotation({x:0,y:Math.sin(half),z:0,w:Math.cos(half)}));
  physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(2.02,.62,.91).setFriction(.85),staticBody);
 }
-for(let i=0;i<14;i++)car(-19+(i%4)*2.5,-115+Math.floor(i/4)*55,[0x9e3930,0xaaa99d,0x345b78,0x6b795b][i%4],i%2?Math.PI/2:0);
+for(let i=0;i<8;i++)car(-19+(i%4)*2.5,-115+Math.floor(i/4)*55,[0x9e3930,0xaaa99d,0x345b78,0x6b795b][i%4],i%2?Math.PI/2:0);
 
 // Living street traffic: lightweight animated vehicles on the main avenue.
 const trafficCars=[];
@@ -500,7 +509,7 @@ function createTrafficCar(x,z,direction,color,speed){
  }
  trafficCars.push({root,wheels,direction,speed,z,phase:Math.random()*6});
 }
-for(let i=0;i<(isMobile?4:8);i++){
+for(let i=0;i<(isMobile?3:5);i++){
  const dir=i%2?1:-1;
  const lane=dir>0?-3.8:3.8;
  createTrafficCar((i*71-230),lane,dir,[0x9e3930,0xc1c1b8,0x345b78,0x6b795b,0x252a2d,0xb38b43][i%6],7.5+(i%4)*1.8);
@@ -809,7 +818,7 @@ function makeNPC(data,x,z,index){
  actor.userData.speed=.35+Math.random()*.42;
  npcGroup.add(actor);actor.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});npcActors.push(actor);return actor;
 }
-for(let i=0;i<(isMobile?12:22);i++){
+for(let i=0;i<(isMobile?7:12);i++){
  let x,z,tries=0;
  do{x=(Math.random()-.5)*118;z=18+(Math.random()-.5)*118;tries++}
  while(tries<30&&(Math.abs(x%44)<9||Math.abs(z%44)<9||Math.hypot(x,z-52)<11));
@@ -1145,14 +1154,14 @@ const clock=new THREE.Clock();let frames=0,last=performance.now();
 
 // Slow daylight cycle: warm Paraguayan afternoon gradually transitions to evening.
 let dayClock=.33;
-const skyDay=new THREE.Color(0xa8c0c8),skyDusk=new THREE.Color(0x8b7180),skyNight=new THREE.Color(0x101b2c);
+const skyDay=new THREE.Color(0xa8c0c8),skyDusk=new THREE.Color(0x8b7180),skyNight=new THREE.Color(0x101b2c),skyScratch=new THREE.Color();
 const hemi=scene.children.find(o=>o.isHemisphereLight);
 function updateEnvironment(dt){
  dayClock=(dayClock+dt/540)%1;
  const sunAngle=dayClock*Math.PI*2-Math.PI/2;
  const daylight=THREE.MathUtils.clamp((Math.sin(sunAngle)+.12)/.72,0,1);
  const dusk=1-Math.min(1,Math.abs(daylight-.45)*2.2);
- const sky=new THREE.Color().copy(skyNight).lerp(skyDusk,dusk*.55).lerp(skyDay,daylight);
+ const sky=skyScratch.copy(skyNight).lerp(skyDusk,dusk*.55).lerp(skyDay,daylight);
  scene.background.copy(sky);scene.fog.color.copy(sky);
  sun.position.set(Math.cos(sunAngle)*120,Math.max(8,Math.sin(sunAngle)*150),70);
  sun.intensity=.18+daylight*3.0;
