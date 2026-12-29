@@ -288,6 +288,81 @@ function car(x,z,color,rot=0){
  cube(g,0,.28,1.02,1.1,.12,.04,mats.white,false);
 }
 for(let i=0;i<14;i++)car(-19+(i%4)*2.5,-115+Math.floor(i/4)*55,[0x9e3930,0xaaa99d,0x345b78,0x6b795b][i%4],i%2?Math.PI/2:0);
+ 
+// One fully drivable vehicle using a dynamic Rapier rigid body.
+function createDriveableCar(x,z){
+ const root=new THREE.Group();world.add(root);
+ const paint=new THREE.MeshStandardMaterial({color:0x596b73,metalness:.62,roughness:.28});
+ const glass=new THREE.MeshPhysicalMaterial({color:0x172a31,metalness:.25,roughness:.12,clearcoat:1,clearcoatRoughness:.08});
+ const rubber=new THREE.MeshStandardMaterial({color:0x111315,roughness:.96});
+ const alloy=new THREE.MeshStandardMaterial({color:0x9ea5a4,metalness:.82,roughness:.24});
+ cube(root,0,.67,0,4.05,.78,1.86,paint);
+ cube(root,0,1.27,-.12,2.35,.68,1.62,glass);
+ cube(root,0,1.61,-.12,1.72,.09,1.5,paint);
+ for(const side of [-1,1]){
+  cube(root,side*1.99,.66,-.48,.08,.27,.42,mats.white,false);
+  cube(root,side*1.99,.66,.48,.08,.27,.42,mats.red,false);
+ }
+ const wheels=[];
+ for(const xw of [-1.28,1.28])for(const zw of [-.91,.91]){
+  const wheel=new THREE.Group();wheel.position.set(xw,.34,zw);root.add(wheel);
+  const tire=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.24,20),rubber);tire.rotation.z=Math.PI/2;wheel.add(tire);
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.255,16),alloy);hub.rotation.z=Math.PI/2;wheel.add(hub);
+  wheels.push(wheel);
+ }
+ const body=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
+  .setTranslation(x,.72,z).setLinearDamping(.16).setAngularDamping(2.2)
+  .lockRotations().setCanSleep(false));
+ const collider=physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(1.92,.48,.86)
+  .setMass(1120).setFriction(.9).setRestitution(.08),body);
+ return {root,body,collider,wheels,steer:0};
+}
+const playerCar=createDriveableCar(5.2,52);
+let driving=false;
+function nearestVehicle(){const p=playerCar.body.translation();return Math.hypot(p.x-player.pos.x,p.z-player.pos.z);}
+function enterVehicle(){
+ driving=true;playerAvatar.visible=false;toast('Subiste al vehículo. WASD conducir · ESPACIO frenar · E bajar.');
+}
+function exitVehicle(){
+ const p=playerCar.body.translation(),q=playerCar.body.rotation();
+ const forward=new THREE.Vector3(1,0,0).applyQuaternion(new THREE.Quaternion(q.x,q.y,q.z,q.w));
+ const x=p.x+forward.x*2.8,z=p.z+forward.z*2.8;
+ player.pos.set(x,0,z);player.yaw=Math.atan2(-forward.x,-forward.z);
+ playerBody.setTranslation({x,y:.92,z},true);playerBody.setLinvel({x:0,y:0,z:0},true);
+ playerAvatar.visible=true;driving=false;toast('Bajaste del vehículo.');
+}
+function updateVehicle(dt){
+ const body=playerCar.body;
+ let velocity=body.linvel(),rotation=body.rotation();
+ const q=new THREE.Quaternion(rotation.x,rotation.y,rotation.z,rotation.w);
+ const forward=new THREE.Vector3(0,0,-1).applyQuaternion(q);
+ const speed=Math.hypot(velocity.x,velocity.z);
+ const throttle=(keys.KeyW?1:0)-(keys.KeyS?1:0);
+ const steer=(keys.KeyA?1:0)-(keys.KeyD?1:0);
+ const acceleration=throttle>0?27:throttle<0?15:0;
+ if(acceleration)body.applyImpulse({x:forward.x*acceleration*dt*38,y:0,z:forward.z*acceleration*dt*38},true);
+ if(keys.Space){
+  const factor=Math.max(0,1-7*dt);
+  body.setLinvel({x:velocity.x*factor,y:velocity.y,z:velocity.z*factor},true);
+ }
+ const steerStrength=Math.min(speed/5,1)*steer*dt*(throttle<0?-1:1)*2.7;
+ if(Math.abs(steerStrength)>.0001)body.applyTorqueImpulse({x:0,y:steerStrength*38,z:0},true);
+ const maxSpeed=keys.ShiftLeft||keys.ShiftRight?31:22;
+ velocity=body.linvel();const planar=Math.hypot(velocity.x,velocity.z);
+ if(planar>maxSpeed){const k=maxSpeed/planar;body.setLinvel({x:velocity.x*k,y:velocity.y,z:velocity.z*k},true);}
+ physicsWorld.step(physicsEvents);
+ const p=body.translation(),r=body.rotation();
+ const yaw=Math.atan2(2*(r.w*r.y+r.x*r.z),1-2*(r.y*r.y+r.z*r.z));
+ playerCar.root.position.set(p.x,p.y-.72,p.z);playerCar.root.rotation.y=yaw;
+ const v=body.linvel(),signedSpeed=v.x*forward.x+v.z*forward.z;
+ for(const wheel of playerCar.wheels){wheel.rotation.x=steer*.24;wheel.children[0].rotation.x+=signedSpeed*dt*2.5;wheel.children[1].rotation.x=wheel.children[0].rotation.x;}
+ player.pos.set(p.x,Math.max(0,p.y-.72),p.z);player.yaw=yaw;
+ const camOffset=new THREE.Vector3(Math.sin(yaw)*8,4.1,Math.cos(yaw)*8);
+ camera.position.set(p.x+camOffset.x,p.y+camOffset.y,p.z+camOffset.z);
+ camera.lookAt(p.x,p.y+.9,p.z);
+ playerCar.root.visible=true;
+}
+
 
 // Bus stop / plaza focal point
 const plaza=new THREE.Group();plaza.position.set(0,0,26);world.add(plaza);
@@ -610,13 +685,18 @@ renderer.domElement.addEventListener('click',()=>{if($('start').style.display===
 document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);
 document.addEventListener('mousemove',e=>{if(locked){player.yaw-=e.movementX*.0022;player.pitch=THREE.MathUtils.clamp(player.pitch-e.movementY*.002,-1.35,1.35)}});
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2500)}
-function interact(){talkToNPC();}
+function interact(){
+ if(driving){exitVehicle();return;}
+ if(nearestVehicle()<4.7){enterVehicle();return;}
+ talkToNPC();
+}
 function punch(){player.punchTimer=.32;const hit=npcActors.map(a=>({a,d:Math.hypot(a.position.x-player.pos.x,a.position.z-player.pos.z)})).filter(x=>x.d<2.7).sort((a,b)=>a.d-b.d)[0];if(hit){const dx=hit.a.position.x-player.pos.x,dz=hit.a.position.z-player.pos.z,len=Math.max(.001,Math.hypot(dx,dz));hit.a.position.x+=dx/len*2.2;hit.a.position.z+=dz/len*2.2;toast('Golpe: '+hit.a.userData.name+' retrocede.')}else toast('Puñetazo al aire.')}
 function nearestClimbable(){let best=null,bestD=2.25;for(const b of buildingGroups){const box=new THREE.Box3().setFromObject(b);const x=THREE.MathUtils.clamp(player.pos.x,box.min.x,box.max.x),z=THREE.MathUtils.clamp(player.pos.z,box.min.z,box.max.z),d=Math.hypot(player.pos.x-x,player.pos.z-z);if(d<bestD&&player.pos.y<box.max.y+.2){best={box,d};bestD=d}}return best}
 $('play').onclick=()=>{$('start').style.display='none';renderer.domElement.requestPointerLock();toast('Distrito Centro cargado. ¡Bienvenido!')};
 
 const clock=new THREE.Clock();let frames=0,last=performance.now();
 function update(dt){
+ if(driving){updateVehicle(dt);updateNPCs(dt);return;}
  const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
  const r=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));
  const move=new THREE.Vector3();
