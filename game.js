@@ -421,7 +421,9 @@ function exitVehicle(){
 }
 function updateVehicle(dt){
  const body=playerCar.body;
+ vehicleImpactCooldown=Math.max(0,vehicleImpactCooldown-dt);
  let velocity=body.linvel(),rotation=body.rotation();
+ const preImpactSpeed=Math.hypot(velocity.x,velocity.z);
  const q=new THREE.Quaternion(rotation.x,rotation.y,rotation.z,rotation.w);
  const forward=new THREE.Vector3(0,0,-1).applyQuaternion(q);
  const speed=Math.hypot(velocity.x,velocity.z);$('vehicle-speed').textContent=Math.round(speed*3.6);
@@ -440,6 +442,8 @@ function updateVehicle(dt){
  if(planar>maxSpeed){const k=maxSpeed/planar;body.setLinvel({x:velocity.x*k,y:velocity.y,z:velocity.z*k},true);}
  physicsWorld.timestep=Math.max(1/120,Math.min(dt,1/30));
  physicsWorld.step(physicsEvents);
+ const postImpactVelocity=body.linvel(),impactLoss=preImpactSpeed-Math.hypot(postImpactVelocity.x,postImpactVelocity.z);
+ if(!keys.Space&&preImpactSpeed>12&&impactLoss>8&&vehicleImpactCooldown<=0){playerHealth=Math.max(0,playerHealth-Math.min(35,Math.round(impactLoss*1.4)));vehicleImpactCooldown=1.4;toast('Choque fuerte: el vehículo sufrió un impacto.');updatePlayerHUD();}
  const p=body.translation(),r=body.rotation();
  const yaw=Math.atan2(2*(r.w*r.y+r.x*r.z),1-2*(r.y*r.y+r.z*r.z));
  playerCar.root.position.set(p.x,p.y-.43,p.z);playerCar.root.rotation.y=yaw;
@@ -784,6 +788,7 @@ function updateNPCs(dt){
   actor.userData.physicsBody?.setNextKinematicTranslation({x:p.x,y:1.0,z:p.z});
   const moving=dist>.8,phase=actor.userData.walkPhase+=dt*(moving?7:1.5);
   const limbs=actor.userData.limbs;
+  if(actor.userData.referenceModel&&!actor.userData.mixer&&actor.userData.referenceRoot){actor.position.y=Math.sin(phase)*.025;actor.userData.referenceRoot.rotation.z=moving?Math.sin(phase)*.022:0;}
   if(!actor.userData.referenceModel){
    limbs.legs[0].rotation.x=moving?Math.sin(phase)*.48:0;limbs.legs[1].rotation.x=moving?-Math.sin(phase)*.48:0;
    limbs.arms[0].rotation.x=moving?-Math.sin(phase)*.35:Math.sin(phase)*.035;
@@ -795,7 +800,7 @@ function updateNPCs(dt){
  if(nearbyNPC&&!missionDone && storyStage===0)$('mission').innerHTML='<strong>'+nearbyNPC.userData.name+'</strong><br>'+nearbyNPC.userData.role+' · E para conversar';
 }
 let storyStage=0;
-let playerHealth=100,playerCash=250000,wantedLevel=0,wantedTimer=0,policeOfficer=null,policeHitCooldown=0,respawnTimer=0,hudRefresh=0,missionDone=false;
+let playerHealth=100,playerCash=250000,wantedLevel=0,wantedTimer=0,policeOfficer=null,policeHitCooldown=0,respawnTimer=0,hudRefresh=0,missionDone=false,vehicleImpactCooldown=0;
 function updatePlayerHUD(){
  $('health').textContent=Math.max(0,Math.round(playerHealth))+'%';
  $('cash').textContent='₲ '+Math.round(playerCash).toLocaleString('es-PY');
@@ -931,7 +936,7 @@ function interact(){
  if(nearestVehicle()<6.2){enterVehicle();return;}
  talkToNPC();
 }
-function punch(){player.punchTimer=.32;const hit=npcActors.map(a=>({a,d:Math.hypot(a.position.x-player.pos.x,a.position.z-player.pos.z)})).filter(x=>x.d<2.7).sort((a,b)=>a.d-b.d)[0];if(hit){const dx=hit.a.position.x-player.pos.x,dz=hit.a.position.z-player.pos.z,len=Math.max(.001,Math.hypot(dx,dz));hit.a.position.x+=dx/len*2.2;hit.a.position.z+=dz/len*2.2;raiseWanted(1);toast('Golpe: '+hit.a.userData.name+' retrocede. La policía fue alertada.')}else if(policeOfficer&&Math.hypot(policeOfficer.position.x-player.pos.x,policeOfficer.position.z-player.pos.z)<2.7){wantedTimer=48;toast('Golpeaste a un agente. La búsqueda continúa.')}else toast('Puñetazo al aire.')}
+function punch(){player.punchTimer=.32;const hit=npcActors.map(a=>({a,d:Math.hypot(a.position.x-player.pos.x,a.position.z-player.pos.z)})).filter(x=>x.d<2.7).sort((a,b)=>a.d-b.d)[0];if(hit){const dx=hit.a.position.x-player.pos.x,dz=hit.a.position.z-player.pos.z,len=Math.max(.001,Math.hypot(dx,dz));hit.a.position.x+=dx/len*2.2;hit.a.position.z+=dz/len*2.2;raiseWanted(Math.min(3,wantedLevel+1));toast('Golpe: '+hit.a.userData.name+' retrocede. La policía fue alertada.')}else if(policeOfficer&&Math.hypot(policeOfficer.position.x-player.pos.x,policeOfficer.position.z-player.pos.z)<2.7){wantedTimer=48;toast('Golpeaste a un agente. La búsqueda continúa.')}else toast('Puñetazo al aire.')}
 function nearestClimbable(){let best=null,bestD=2.25;for(const b of buildingGroups){const box=new THREE.Box3().setFromObject(b);const x=THREE.MathUtils.clamp(player.pos.x,box.min.x,box.max.x),z=THREE.MathUtils.clamp(player.pos.z,box.min.z,box.max.z),d=Math.hypot(player.pos.x-x,player.pos.z-z);if(d<bestD&&player.pos.y<box.max.y+.2){best={box,d};bestD=d}}return best}
 $('play').onclick=()=>{$('start').style.display='none';renderer.domElement.requestPointerLock();toast('Distrito Centro cargado. ¡Bienvenido!')};
 
