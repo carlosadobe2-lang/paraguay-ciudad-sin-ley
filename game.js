@@ -759,9 +759,10 @@ function attachRealHuman(actor, template, animated=false, clips=[]) {
   if(label)label.position.y=2.7;
   if(animated && clips.length) {
     actor.userData.mixer=new THREE.AnimationMixer(model);
-    const idleClip=clips.find(c=>/idle|stand|breath/i.test(c.name))||clips[0];
-    const walkClip=clips.find(c=>/walk|run|jog/i.test(c.name))||idleClip;
-    actor.userData.actions={idle:actor.userData.mixer.clipAction(idleClip),walk:actor.userData.mixer.clipAction(walkClip)};
+    const walkClip=clips.find(c=>/walk/i.test(c.name))||clips.find(c=>/run|jog/i.test(c.name))||clips[0];
+    const idleClip=clips.find(c=>/idle|stand|breath/i.test(c.name))||walkClip;
+    const runClip=clips.find(c=>/run|sprint/i.test(c.name))||walkClip;
+    actor.userData.actions={idle:actor.userData.mixer.clipAction(idleClip),walk:actor.userData.mixer.clipAction(walkClip),run:actor.userData.mixer.clipAction(runClip)};
     actor.userData.activeAction=actor.userData.actions.idle;
     actor.userData.activeAction.play();
   }
@@ -852,6 +853,7 @@ function updateNPCs(dt){
   if(actor.userData.mixer){
    const targetAction=actor.userData.actions?.[moving?'walk':'idle']||actor.userData.activeAction;
    if(targetAction&&targetAction!==actor.userData.activeAction){actor.userData.activeAction?.crossFadeTo(targetAction,.22,false);targetAction.reset().play();actor.userData.activeAction=targetAction;}
+   if(actor.userData.actions?.idle===actor.userData.actions?.walk)actor.userData.mixer.timeScale=moving?1:.06;else actor.userData.mixer.timeScale=1;
    actor.userData.mixer.update(dt);
   }
   const limbs=actor.userData.limbs;
@@ -1102,7 +1104,7 @@ function update(dt){
  if(player.climbing){playerBody.setNextKinematicTranslation({x:player.pos.x,y:player.pos.y+.92,z:player.pos.z});physicsWorld.timestep=Math.max(1/120,Math.min(dt,1/30));physicsWorld.step(physicsEvents);}
  playerAvatar.position.copy(player.pos);playerAvatar.rotation.y=player.yaw;
  const running=move.lengthSq()>0,phase=clock.elapsedTime*(keys.ShiftLeft||keys.ShiftRight?12:8);
- const limbs=playerAvatar.userData.limbs;if(playerAvatar.userData.mixer){const targetAction=playerAvatar.userData.actions?.[move.lengthSq()?'walk':'idle']||playerAvatar.userData.activeAction;if(targetAction&&targetAction!==playerAvatar.userData.activeAction){playerAvatar.userData.activeAction?.crossFadeTo(targetAction,.18,false);targetAction.reset().play();playerAvatar.userData.activeAction=targetAction;}if(playerAvatar.userData.activeAction)playerAvatar.userData.activeAction.timeScale=keys.ShiftLeft||keys.ShiftRight?1.15:1;playerAvatar.userData.mixer.update(dt);}if(!playerAvatar.userData.referenceModel&&limbs){limbs.legs[0].rotation.x=player.climbing?-.25:(running?Math.sin(phase)*.58:0);limbs.legs[1].rotation.x=player.climbing ? .25 :(running?-Math.sin(phase)*.58:0);limbs.arms[0].rotation.x=player.punchTimer>0?-1.65:(player.climbing?-1.15:(running?-Math.sin(phase)*.42:0));limbs.arms[1].rotation.x=player.climbing?-1.15:(running?Math.sin(phase)*.42:0);}player.punchTimer=Math.max(0,player.punchTimer-dt);
+ const limbs=playerAvatar.userData.limbs;if(playerAvatar.userData.mixer){const moving=move.lengthSq()>0,fast=keys.ShiftLeft||keys.ShiftRight;const actionKey=!moving?'idle':(fast?'run':'walk');const targetAction=playerAvatar.userData.actions?.[actionKey]||playerAvatar.userData.activeAction;if(targetAction&&targetAction!==playerAvatar.userData.activeAction){playerAvatar.userData.activeAction?.crossFadeTo(targetAction,.18,false);targetAction.reset().play();playerAvatar.userData.activeAction=targetAction;}if(playerAvatar.userData.actions?.idle===playerAvatar.userData.actions?.walk)playerAvatar.userData.mixer.timeScale=moving?(fast?1.12:1):.06;else playerAvatar.userData.mixer.timeScale=fast?1.12:1;playerAvatar.userData.mixer.update(dt);}if(!playerAvatar.userData.referenceModel&&limbs){limbs.legs[0].rotation.x=player.climbing?-.25:(running?Math.sin(phase)*.58:0);limbs.legs[1].rotation.x=player.climbing ? .25 :(running?-Math.sin(phase)*.58:0);limbs.arms[0].rotation.x=player.punchTimer>0?-1.65:(player.climbing?-1.15:(running?-Math.sin(phase)*.42:0));limbs.arms[1].rotation.x=player.climbing?-1.15:(running?Math.sin(phase)*.42:0);}player.punchTimer=Math.max(0,player.punchTimer-dt);
  const camOffset=new THREE.Vector3(Math.sin(player.yaw)*6.4,player.climbing?2.7:3.0+player.pitch*1.8,Math.cos(player.yaw)*6.4);
  const camTarget=player.pos.clone().add(new THREE.Vector3(0,1.45,0)),camDesired=player.pos.clone().add(camOffset);
  const camDir=camDesired.clone().sub(camTarget),camLen=camDir.length();camDir.normalize();
