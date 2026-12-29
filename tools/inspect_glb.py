@@ -15,7 +15,15 @@ for path in sys.argv[1:]:
             lo = [min(x, y) for x, y in zip(lo, a.get('min', lo))]
             hi = [max(x, y) for x, y in zip(hi, a.get('max', hi))]
             tris += acc[p['indices']]['count'] // 3 if 'indices' in p else a['count'] // 3
+    animations = doc.get('animations', [])
+    clips = {a.get('name', '').lower() for a in animations}
+    channels = sum(len(a.get('channels', [])) for a in animations)
     print('GLB', path, len(data), 'tris', tris, 'local', [round(h - l, 2) for l, h in zip(lo, hi)],
-          'images', len(doc.get('images', [])), 'ext', doc.get('extensionsRequired', []),
-          'nodes', [x.get('name') for x in doc.get('nodes', [])][:14],
-          'roots', [{k: v for k, v in x.items() if k in ('rotation', 'scale')} for x in doc.get('nodes', [])][:3])
+          'images', len(doc.get('images', [])), 'animations', sorted(clips), 'channels', channels,
+          'ext', doc.get('extensionsRequired', []),
+          'nodes', [x.get('name') for x in doc.get('nodes', [])][:14])
+    normalized = path.replace('\\\\', '/')
+    if '/characters/' in normalized and not {'idle', 'walk', 'run', 'talk'}.issubset(clips):
+        raise SystemExit('Character GLB is missing required clips: ' + path + ' -> ' + repr(sorted(clips)))
+    if '/characters/' in normalized and channels < 20:
+        raise SystemExit('Character GLB has too few animation channels: ' + path)
