@@ -22,7 +22,11 @@ for set in asphalt:Asphalt033:asphalt_02 concrete:Concrete046:concrete_floor_02 
 done
 
 # CC0 (mint.gg): vehicles and trees. Optional: the game has code-built fallbacks.
-mkdir -p assets/models
+mkdir -p assets/models assets/reference
+# Real Paraguay architecture references (Wikimedia Commons; CC0/CC BY).
+curl -fsSL --retry 2 'https://commons.wikimedia.org/wiki/Special:FilePath/Palacio_de_los_L%C3%B3pez_Asunci%C3%B3n_2.jpg' -o assets/reference/palacio-lopez.jpg || echo 'WARNING palace reference photo unavailable'
+curl -fsSL --retry 2 'https://commons.wikimedia.org/wiki/Special:FilePath/Pante%C3%B3n_Nacional_de_los_H%C3%A9roes.jpg' -o assets/reference/panteon-heroes.jpg || echo 'WARNING pantheon reference photo unavailable'
+curl -fsSL --retry 2 'https://commons.wikimedia.org/wiki/Special:FilePath/Asuncion_-_Casa_de_la_Independencia.jpg' -o assets/reference/casa-independencia.jpg || echo 'WARNING independence house reference photo unavailable'
 # Vehicles: prefer the "moving pack" GLB (separate wheels); fall back to the static model.
 for slug in black-sedan-car green-sedan-car blue-sedan-car burgundy-sedan-car beige-sedan-car hybrid-hatchback-car rusty-old-pickup-truck indian-state-transport-bus mango-tree purple-jacaranda-tree large-green-oak-tree queen-palm-tree; do
   out="assets/models/$slug.glb"
@@ -84,7 +88,7 @@ download_cc0_character woman-base-character assets/characters/cc0-female.glb
 
 # Additional CC0 realistic city architecture and vehicle bodies (GLB + embedded PBR).
 # Missing optional assets never block the game; procedural buildings/cars remain visible.
-for slug in realistic-city-building apartment-building brick-apartment-building realistic-modern-car black-car silver-sedan-car; do
+for slug in realistic-city-building realistic-house brick-apartment-building realistic-modern-car black-car silver-sedan-car; do
   out="assets/models/$slug.glb"
   curl -fsSL --retry 2 "https://mint.gg/free-3d-models/download/$slug.glb" -o "$out" || true
   if [ -s "$out" ] && [ "$(head -c 4 "$out")" = glTF ]; then
