@@ -286,6 +286,10 @@ function car(x,z,color,rot=0){
  const tire=new THREE.MeshStandardMaterial({color:0x151719,roughness:1});
  for(const xx of [-1.25,1.25])for(const zz of [-1.02,1.02])cylinder(g,xx,.48,zz,.42,.42,.2,tire,12).rotation.z=Math.PI/2;
  cube(g,0,.28,1.02,1.1,.12,.04,mats.white,false);
+ const half=rot/2;
+ const staticBody=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed()
+  .setTranslation(x,.72,z).setRotation({x:0,y:Math.sin(half),z:0,w:Math.cos(half)}));
+ physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(2.02,.62,.91).setFriction(.85),staticBody);
 }
 for(let i=0;i<14;i++)car(-19+(i%4)*2.5,-115+Math.floor(i/4)*55,[0x9e3930,0xaaa99d,0x345b78,0x6b795b][i%4],i%2?Math.PI/2:0);
  
@@ -311,7 +315,7 @@ function createDriveableCar(x,z){
   wheels.push(wheel);
  }
  const body=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
-  .setTranslation(x,.72,z).setLinearDamping(.16).setAngularDamping(2.2)
+  .setTranslation(x,.48,z).setLinearDamping(.16).setAngularDamping(2.2)
   .enabledRotations(false,true,false).setCanSleep(false));
  const collider=physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(1.92,.48,.86)
   .setMass(1120).setFriction(.9).setRestitution(.08),body);
@@ -321,7 +325,7 @@ const playerCar=createDriveableCar(5.2,52);
 let driving=false;
 function nearestVehicle(){const p=playerCar.body.translation();return Math.hypot(p.x-player.pos.x,p.z-player.pos.z);}
 function enterVehicle(){
- driving=true;playerAvatar.visible=false;toast('Subiste al vehículo. WASD conducir · ESPACIO frenar · E bajar.');
+ driving=true;playerAvatar.visible=false;$('vehicle-hud').style.display='block';toast('Subiste al vehículo. WASD conducir · ESPACIO frenar · E bajar.');
 }
 function exitVehicle(){
  const p=playerCar.body.translation(),q=playerCar.body.rotation();
@@ -329,20 +333,20 @@ function exitVehicle(){
  const x=p.x+forward.x*2.8,z=p.z+forward.z*2.8;
  player.pos.set(x,0,z);player.yaw=Math.atan2(-forward.x,-forward.z);
  playerBody.setTranslation({x,y:.92,z},true);playerBody.setLinvel({x:0,y:0,z:0},true);
- playerAvatar.visible=true;driving=false;toast('Bajaste del vehículo.');
+ playerAvatar.visible=true;driving=false;$('vehicle-hud').style.display='none';toast('Bajaste del vehículo.');
 }
 function updateVehicle(dt){
  const body=playerCar.body;
  let velocity=body.linvel(),rotation=body.rotation();
  const q=new THREE.Quaternion(rotation.x,rotation.y,rotation.z,rotation.w);
  const forward=new THREE.Vector3(0,0,-1).applyQuaternion(q);
- const speed=Math.hypot(velocity.x,velocity.z);
+ const speed=Math.hypot(velocity.x,velocity.z);$('vehicle-speed').textContent=Math.round(speed*3.6);
  const throttle=(keys.KeyW?1:0)-(keys.KeyS?1:0);
  const steer=(keys.KeyA?1:0)-(keys.KeyD?1:0);
  const acceleration=throttle>0?27:throttle<0?15:0;
  if(acceleration)body.applyImpulse({x:forward.x*1120*acceleration*dt,y:0,z:forward.z*1120*acceleration*dt},true);
  if(keys.Space){
-  const factor=Math.max(0,1-7*dt);
+  const factor=Math.max(0,1-10*dt);
   body.setLinvel({x:velocity.x*factor,y:velocity.y,z:velocity.z*factor},true);
  }
  const steerStrength=Math.min(speed/5,1)*steer*dt*(throttle<0?-1:1)*2.7;
@@ -350,13 +354,14 @@ function updateVehicle(dt){
  const maxSpeed=keys.ShiftLeft||keys.ShiftRight?31:22;
  velocity=body.linvel();const planar=Math.hypot(velocity.x,velocity.z);
  if(planar>maxSpeed){const k=maxSpeed/planar;body.setLinvel({x:velocity.x*k,y:velocity.y,z:velocity.z*k},true);}
+ physicsWorld.timestep=Math.max(1/120,Math.min(dt,1/30));
  physicsWorld.step(physicsEvents);
  const p=body.translation(),r=body.rotation();
  const yaw=Math.atan2(2*(r.w*r.y+r.x*r.z),1-2*(r.y*r.y+r.z*r.z));
- playerCar.root.position.set(p.x,p.y-.35,p.z);playerCar.root.rotation.y=yaw;
+ playerCar.root.position.set(p.x,p.y-.43,p.z);playerCar.root.rotation.y=yaw;
  const v=body.linvel(),signedSpeed=v.x*forward.x+v.z*forward.z;
  for(const wheel of playerCar.wheels){wheel.rotation.x=steer*.24;wheel.children[0].rotation.x+=signedSpeed*dt*2.5;wheel.children[1].rotation.x=wheel.children[0].rotation.x;}
- player.pos.set(p.x,Math.max(0,p.y-.35),p.z);player.yaw=yaw;
+ player.pos.set(p.x,Math.max(0,p.y-.43),p.z);player.yaw=yaw;
  const camOffset=new THREE.Vector3(Math.sin(yaw)*8,4.1,Math.cos(yaw)*8);
  camera.position.set(p.x+camOffset.x,p.y+camOffset.y,p.z+camOffset.z);
  camera.lookAt(p.x,p.y+.9,p.z);
@@ -718,12 +723,13 @@ function update(dt){
   const current=playerBody.translation();
   const next={x:THREE.MathUtils.clamp(current.x+corrected.x,-300,300),y:Math.max(.92,current.y+corrected.y),z:THREE.MathUtils.clamp(current.z+corrected.z,-300,300)};
   playerBody.setNextKinematicTranslation(next);
+  physicsWorld.timestep=Math.max(1/120,Math.min(dt,1/30));
   physicsWorld.step(physicsEvents);
   const actual=playerBody.translation();player.pos.set(actual.x,Math.max(0,actual.y-.92),actual.z);
   player.grounded=characterController.computedGrounded();
   if(player.grounded&&player.vel.y<0)player.vel.y=0;
  }
- if(player.climbing){playerBody.setNextKinematicTranslation({x:player.pos.x,y:player.pos.y+.92,z:player.pos.z});physicsWorld.step(physicsEvents);}
+ if(player.climbing){playerBody.setNextKinematicTranslation({x:player.pos.x,y:player.pos.y+.92,z:player.pos.z});physicsWorld.timestep=Math.max(1/120,Math.min(dt,1/30));physicsWorld.step(physicsEvents);}
  playerAvatar.position.copy(player.pos);playerAvatar.rotation.y=player.yaw;
  const running=move.lengthSq()>0,phase=clock.elapsedTime*(keys.ShiftLeft||keys.ShiftRight?12:8);
  const limbs=playerAvatar.userData.limbs;if(!playerAvatar.userData.referenceModel&&limbs){limbs.legs[0].rotation.x=player.climbing?-.25:(running?Math.sin(phase)*.58:0);limbs.legs[1].rotation.x=player.climbing ? .25 :(running?-Math.sin(phase)*.58:0);limbs.arms[0].rotation.x=player.punchTimer>0?-1.65:(player.climbing?-1.15:(running?-Math.sin(phase)*.42:0));limbs.arms[1].rotation.x=player.climbing?-1.15:(running?Math.sin(phase)*.42:0);}player.punchTimer=Math.max(0,player.punchTimer-dt);
