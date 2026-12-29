@@ -27,7 +27,15 @@ CLIPS = {
 # Extra idle and fast locomotion clips give every pedestrian more natural variation.
 CROWD_CLIPS = {
     'idle_breathe': 'all_animations_max_motextr_static/{g}_idle_breathe_01',
+    'idle_breathe_02': 'all_animations_max_motextr_static/{g}_idle_breathe_02',
+    'idle_neutral_02': 'all_animations_max_motextr_static/{g}_idle_neutral_02',
+    'idle_nervous': 'all_animations_max_motextr_static/{g}_idle_nervous_01',
+    'idle_waiting': 'all_animations_max_motextr_static/{g}_idle_waiting_01',
     'idle_look_around': 'all_animations_max_motextr_static/{g}_idle_look_around_01',
+    'walk_cool': 'all_animations_max_motextr_xy/{g}_walk_cool_01',
+    'walk_stroll': 'all_animations_max_motextr_xy/{g}_walk_stroll_01',
+    'walk_slow': 'all_animations_max_motextr_xy/{g}_walk_slow_01',
+    'run_slow': 'all_animations_max_motextr_xy/{g}_run_slow_01',
     'walk_fast': 'all_animations_max_motextr_xy/{g}_walk_fast_01',
     'run_fast': 'all_animations_max_motextr_xy/{g}_run_fast_01',
 }
