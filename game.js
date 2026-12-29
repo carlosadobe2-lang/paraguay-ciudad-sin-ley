@@ -148,6 +148,8 @@ const signs=[
 ];
 const facadeColors=[0xc5a17b,0xd8cdb4,0xb96d50,0x9caeaa,0xe1d6bd,0x8b988a,0xd2b49a,0xa8a08b];
 const facadeMats=facadeColors.map((c,i)=>new THREE.MeshStandardMaterial({color:c,roughness:.92}));
+// CC0 plaster and photographed brick PBR maps add real surface response to the facades.
+facadeMats.forEach((material,i)=>applyPBRSet(material,i%4===0?'./assets/textures/bricks/Bricks097_1K-JPG':'./assets/textures/plaster/Plaster001_1K-JPG',i%4===0?1.4:2.5,i%4===0?1.2:2.5));
 const windowMat=mats.glass;
 const balconyMat=new THREE.MeshStandardMaterial({color:0x343b39,metalness:.65,roughness:.6});
 const buildingGroups=[];
