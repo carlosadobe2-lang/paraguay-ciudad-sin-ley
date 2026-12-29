@@ -189,11 +189,49 @@ for(let gx=-4;gx<=4;gx++)for(let gz=-4;gz<=4;gz++){
 // Rapier physics: solid ground and static building collision bodies.
 const groundBody=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.35,0));
 physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(325,.22,325),groundBody);
+const staticBuildingBodies=[];
 for(const building of buildingGroups){
  const {w,h,d}=building.userData.dimensions;
  const body=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(building.position.x,h/2,building.position.z));
- physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(w/2,h/2,d/2),body);
+ physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(w/2,h/2,d/2),body);staticBuildingBodies.push(body);
 }
+
+// Real OpenStreetMap building footprints replace the temporary procedural blockout when available.
+async function loadAsuncionFootprints(){
+ try{
+  const response=await fetch('./data/asuncion-center.geojson',{cache:'force-cache'});
+  if(!response.ok)throw new Error('OSM district data not published yet');
+  const data=await response.json();if(!Array.isArray(data.features)||data.features.length<20)throw new Error('OSM district data is incomplete');
+  for(const body of staticBuildingBodies)physicsWorld.removeRigidBody(body);
+  for(const b of buildingGroups)b.visible=false;
+  const palette=[0xc7aa88,0xd5c9b3,0xb87961,0xa6b4ad,0xd9d0bd,0x9b9b88,0xc3a48c];
+  let count=0;
+  const project=(coord)=>({x:(coord[0]+57.6359)*111320*Math.cos(-25.2867*Math.PI/180),z:-(coord[1]+25.2867)*111320});
+  for(const feature of data.features){
+   const geom=feature.geometry,polys=geom.type==='Polygon'?[geom.coordinates]:geom.type==='MultiPolygon'?geom.coordinates:[];
+   for(const poly of polys){
+    if(!poly[0]||poly[0].length<4)continue;
+    const points=poly[0].map(project);
+    const shape=new THREE.Shape();shape.moveTo(points[0].x, -points[0].z);
+    for(let i=1;i<points.length;i++)shape.lineTo(points[i].x,-points[i].z);
+    shape.closePath();
+    const height=THREE.MathUtils.clamp(Number(feature.properties?.height)||6.2,2.8,42);
+    const geo=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);geo.computeVertexNormals();
+    const mat=new THREE.MeshStandardMaterial({color:palette[count%palette.length],roughness:.88});
+    const mesh=new THREE.Mesh(geo,mat);mesh.castShadow=true;mesh.receiveShadow=true;world.add(mesh);
+    const xs=points.map(p=>p.x),zs=points.map(p=>p.z),minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs);
+    const width=maxX-minX,depth=maxZ-minZ;
+    if(width>.8&&depth>.8){
+     const body=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((minX+maxX)/2,height/2,(minZ+maxZ)/2));
+     physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(width/2,height/2,depth/2),body);
+    }
+    count++;
+   }
+  }
+  $('toast').textContent='Asunción real: '+count+' edificios OSM cargados';$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),3000);
+ }catch(error){console.warn('Se conserva el blockout local:',error)}
+}
+loadAsuncionFootprints();
 
 // Instanced tropical trees, palms and street-side saplings.
 function instancedTrees(count){
