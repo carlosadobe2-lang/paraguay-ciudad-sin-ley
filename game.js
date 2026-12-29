@@ -591,11 +591,11 @@ world.add(playerAvatar);
 // real human silhouettes while the player prefers a rigged Blender/GLB pack.
 const humanAssetLoader = new GLTFLoader();
 const HUMAN_ASSETS = {
-  casual: 'https://cdn.mint.gg/owned-artifacts/345db537d9511721361ece8f359731975285020afc400473d4a92256a73449f1',
-  woman: 'https://cdn.mint.gg/owned-artifacts/66e2c9b3078ec18a6d13e050da17e2ae2d26496ead6a54cd25b0e6bf119a56bc'
+  casual: './assets/characters/realistic-person.glb',
+  woman: './assets/characters/realistic-woman.glb'
 };
 const humanTemplates = [];
-function attachRealHuman(actor, template, animated=false) {
+function attachRealHuman(actor, template, animated=false, clips=[]) {
   const label=actor.children.find(o=>o.isSprite)||null;
   for(const child of [...actor.children]) {
     if(child!==label) actor.remove(child);
@@ -615,9 +615,12 @@ function attachRealHuman(actor, template, animated=false) {
   actor.userData.referenceModel=true;
   actor.userData.referenceRoot=model;
   if(label)label.position.y=2.7;
-  if(animated && model.animations?.length) {
+  if(animated && clips.length) {
     actor.userData.mixer=new THREE.AnimationMixer(model);
-    actor.userData.mixer.clipAction(model.animations[0]).play();
+    actor.userData.clips=clips;
+    const preferred=clips.find(c=>/idle|walk/i.test(c.name))||clips[0];
+    actor.userData.activeAction=actor.userData.mixer.clipAction(preferred);
+    actor.userData.activeAction.play();
   }
 }
 function loadHumanTemplate(url) {
@@ -633,6 +636,11 @@ Promise.allSettled([loadHumanTemplate(HUMAN_ASSETS.casual),loadHumanTemplate(HUM
   });
   // Player uses the realistic male asset until the supplied Blender rig pack is exported.
   if(humanTemplates[0]) attachRealHuman(playerAvatar,humanTemplates[0]);
+  // Prefer a rigged, animated 1.8 m protagonist when the optional CC0 pack is available.
+  humanAssetLoader.load('./assets/characters/player-rigged.glb',gltf=>{
+    attachRealHuman(playerAvatar,gltf.scene,true,gltf.animations||[]);
+    console.info('Animaciones del protagonista:',(gltf.animations||[]).map(c=>c.name));
+  },undefined,err=>console.info('Se usa el personaje humano CC0 estático de respaldo:',err));
   $('toast').textContent='Personajes humanos realistas cargados';
   $('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600);
 }).catch(err=>console.warn('Se conserva el personaje local:',err));
