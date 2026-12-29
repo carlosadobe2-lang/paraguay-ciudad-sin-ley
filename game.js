@@ -135,6 +135,11 @@ const fill=new THREE.DirectionalLight(0x9abbd2,.55);fill.position.set(80,35,-80)
 
 const world=new THREE.Group();scene.add(world);
 const boxGeo=new THREE.BoxGeometry(1,1,1);
+// GIS is generated during the Pages build. If the public OSM service is unavailable,
+// the playable procedural district remains available without blocking startup.
+const gisData=await fetch('./data/asuncion-center.geojson')
+ .then(r=>r.ok?r.json():null).catch(()=>null);
+const gisRoads=(gisData?.features||[]).filter(f=>f.geometry?.type==='LineString'&&f.properties?.kind);
 function cube(parent,x,y,z,w,h,d,material,cast=highTier,receive=true){
  const o=new THREE.Mesh(boxGeo,material);o.position.set(x,y,z);o.scale.set(w,h,d);o.castShadow=cast;o.receiveShadow=receive;parent.add(o);return o;
 }
@@ -162,8 +167,34 @@ for(let i=-5;i<5;i++)for(let k=-5;k<5;k++){
  slab((x0+x1)/2,SIDEWALK/2,(z0+z1)/2,x1-x0,SIDEWALK,z1-z0,mats.sidewalk);
  blocks.push({i,k,x0,x1,z0,z1});
 }
+// Real OSM street centerlines are converted to local metre coordinates and
+// rendered as independent road ribbons; procedural avenue markings remain fallback.
+const roadSurface=new THREE.MeshStandardMaterial({color:0x505556,roughness:.98});
+const roadVertices=[];
+const roadWidths={motorway:10,trunk:9,primary:8,secondary:7,tertiary:6,residential:5.2,unclassified:4.8,service:3.4,living_street:4};
+function toGamePoint(lon,lat){
+ return new THREE.Vector3((lon+57.6359)*111320*Math.cos(-25.2867*Math.PI/180),.006,-(lat+25.2867)*111320);
+}
+for(const feature of gisRoads){
+ const coords=feature.geometry.coordinates||[],width=roadWidths[feature.properties.kind]||4.8;
+ for(let i=1;i<coords.length;i++){
+  const a=toGamePoint(coords[i-1][0],coords[i-1][1]),b=toGamePoint(coords[i][0],coords[i][1]);
+  if(Math.max(Math.abs(a.x),Math.abs(a.z),Math.abs(b.x),Math.abs(b.z))>330)continue;
+  const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.5)continue;
+  const nx=-dz/len*width/2,nz=dx/len*width/2;
+  roadVertices.push(a.x+nx,.006,a.z+nz,a.x-nx,.006,a.z-nz,b.x+nx,.006,b.z+nz,
+                    b.x+nx,.006,b.z+nz,a.x-nx,.006,a.z-nz,b.x-nx,.006,b.z-nz);
+ }
+}
+if(roadVertices.length){
+ const roadGeometry=new THREE.BufferGeometry();
+ roadGeometry.setAttribute('position',new THREE.Float32BufferAttribute(roadVertices,3));
+ roadGeometry.computeVertexNormals();
+ const roadsMesh=new THREE.Mesh(roadGeometry,roadSurface);roadsMesh.receiveShadow=true;world.add(roadsMesh);
+ console.info('GIS streets loaded:',gisRoads.length,'ways');
+}
 const lineMat=new THREE.MeshBasicMaterial({color:0xd9cba3});
-for(let x=-214;x<214;x+=6)cube(world,x,.012,0,3,.01,.14,lineMat,false,false);
+if(!gisRoads.length)for(let x=-214;x<214;x+=6)cube(world,x,.012,0,3,.01,.14,lineMat,false,false);
 
 // Sign textures: Spanish/Guarani-inspired local commercial streets.
 function signMaterial(label,bg,fg='#fff0d5'){
