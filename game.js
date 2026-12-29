@@ -1,5 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import { RGBELoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/RGBELoader.js';
 import RAPIER from 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.17.3/rapier.es.js';
 await RAPIER.init();
 const physicsWorld = new RAPIER.World({x:0,y:-9.81,z:0});
@@ -31,6 +32,14 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 renderer.useLegacyLights = false;
 document.body.appendChild(renderer.domElement);
+// CC0 outdoor HDRI drives physically based reflections and natural ambient illumination.
+const pmremGenerator=new THREE.PMREMGenerator(renderer);
+pmremGenerator.compileEquirectangularShader();
+new RGBELoader().load('./assets/hdri/kloppenheim_06_puresky_1k.hdr',hdr=>{
+ const envMap=pmremGenerator.fromEquirectangular(hdr).texture;
+ scene.environment=envMap;
+ hdr.dispose();pmremGenerator.dispose();
+},undefined,error=>console.warn('HDRI opcional no disponible; se mantiene iluminación local.',error));
 
 $('quality').textContent = 'ADAPTIVE';
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
@@ -786,7 +795,7 @@ function updateNPCs(dt){
  if(nearbyNPC&&!missionDone && storyStage===0)$('mission').innerHTML='<strong>'+nearbyNPC.userData.name+'</strong><br>'+nearbyNPC.userData.role+' · E para conversar';
 }
 let storyStage=0;
-let playerHealth=100,playerCash=250000,wantedLevel=0,wantedTimer=0,policeOfficer=null,policeHitCooldown=0,respawnTimer=0,hudRefresh=0;
+let playerHealth=100,playerCash=250000,wantedLevel=0,wantedTimer=0,policeOfficer=null,policeHitCooldown=0,respawnTimer=0,hudRefresh=0,missionDone=false;
 function updatePlayerHUD(){
  $('health').textContent=Math.max(0,Math.round(playerHealth))+'%';
  $('cash').textContent='₲ '+Math.round(playerCash).toLocaleString('es-PY');
@@ -846,6 +855,7 @@ const storyObjectives=[
  'Capítulo completado. Explorá Asunción y conocé a sus habitantes.'
 ];
 function setStoryObjective(){
+ missionDone=storyStage>=4;
  $('mission').innerHTML='<strong>CAPÍTULO '+Math.min(storyStage+1,4)+'</strong><br>'+storyObjectives[storyStage];
 }
 function talkToNPC(){
@@ -909,7 +919,7 @@ characterController.setApplyImpulsesToDynamicBodies(true);
 characterController.enableAutostep(.35,.2,true);
 characterController.enableSnapToGround(.18);
 camera.position.set(0,3.6,60);camera.lookAt(0,1.4,52);
-const keys={};let locked=false,missionDone=false;player.climbing=false;player.punchTimer=0;
+const keys={};let locked=false;player.climbing=false;player.punchTimer=0;
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')interact();if(e.code==='KeyF')punch()});
 addEventListener('keyup',e=>keys[e.code]=false);
 renderer.domElement.addEventListener('click',()=>{if($('start').style.display==='none')renderer.domElement.requestPointerLock()});
