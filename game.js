@@ -41,12 +41,13 @@ renderer.toneMappingExposure = 1.08;
 renderer.useLegacyLights = false;
 document.body.appendChild(renderer.domElement);
 // Premium post-processing is enabled only on high-tier desktop GPUs.
-let composer=null;
+let composer=null,postFXEnabled=false;
 if(highTier){
  composer=new EffectComposer(renderer);
  composer.addPass(new RenderPass(scene,camera));
  const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.42,.28,.86);
  composer.addPass(bloom);composer.addPass(new OutputPass());
+ composer.setPixelRatio(adaptivePixelRatio);postFXEnabled=true;
 }
 // CC0 outdoor HDRI drives physically based reflections and natural ambient illumination.
 const pmremGenerator=new THREE.PMREMGenerator(renderer);
@@ -1000,8 +1001,10 @@ let nearbyNPC=null;
 function updateNPCs(dt){
  for(const actor of npcActors){
   const p=actor.position,u=actor.userData,t=u.target;
+  const dxPlayer=player.pos.x-p.x,dzPlayer=player.pos.z-p.z;
+  const playerDistanceSq=dxPlayer*dxPlayer+dzPlayer*dzPlayer;
+  const near=playerDistanceSq<6.76,visibleRange=playerDistanceSq<2304;
   let moving=false;
-  const near=Math.hypot(player.pos.x-p.x,player.pos.z-p.z)<2.6;
   if(near&&!driving){
    const dx=player.pos.x-p.x,dz=player.pos.z-p.z;
    actor.rotation.y=Math.atan2(-dx,-dz); // face whoever is talking to them
@@ -1014,10 +1017,14 @@ function updateNPCs(dt){
   const label=actor.children.find(o=>o.isSprite);if(label)label.visible=near; // names only up close
   const phase=u.walkPhase+=dt*(moving?6:1.5);
   if(u.human){
-   playAction(actor,moving?'walk':(near?'talk':'idle'),moving?u.speed/1.35:1);
-   u.mixer.update(dt);
-   if(u.basket)holdBasket(actor);
-  }else if(u.limbs){
+   if(visibleRange){
+    playAction(actor,moving?'walk':(near?'talk':'idle'),moving?u.speed/1.35:1);
+    u.animAccumulator=(u.animAccumulator||0)+dt;
+    const interval=playerDistanceSq<225?0:playerDistanceSq<900?1/24:1/12;
+    if(u.animAccumulator>=interval){u.mixer.update(u.animAccumulator);u.animAccumulator=0;}
+    if(u.basket&&playerDistanceSq<400)holdBasket(actor);
+   }
+  }else if(u.limbs&&visibleRange){
    const {legs,arms}=u.limbs;
    legs[0].rotation.x=moving?Math.sin(phase)*.48:0;legs[1].rotation.x=moving?-Math.sin(phase)*.48:0;
    arms[0].rotation.x=moving?-Math.sin(phase)*.35:0;arms[1].rotation.x=moving?Math.sin(phase)*.35:0;
@@ -1336,13 +1343,21 @@ function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);
  frames++;const now=performance.now();if(now-last>1000){
  const currentFps=Math.round(frames*1000/(now-last));$('fps').textContent=currentFps;
- const cap=Math.min(devicePixelRatio,isMobile?.9:1.25);
- if(currentFps<40)adaptivePixelRatio=Math.max(.65,adaptivePixelRatio-.15);
- else if(currentFps>58)adaptivePixelRatio=Math.min(cap,adaptivePixelRatio+.04);
- if(Math.abs(renderer.getPixelRatio()-adaptivePixelRatio)>.03){renderer.setPixelRatio(adaptivePixelRatio);renderer.setSize(innerWidth,innerHeight,false);}
+ const cap=Math.min(devicePixelRatio,isMobile?.85:1.1);
+ if(currentFps<32){
+  adaptivePixelRatio=Math.max(.55,adaptivePixelRatio-.12);
+  if(composer&&postFXEnabled){postFXEnabled=false;renderer.shadowMap.enabled=false;}
+ }else if(currentFps>42){
+  adaptivePixelRatio=Math.min(cap,adaptivePixelRatio+.035);
+  if(composer&&!postFXEnabled&&currentFps>48){postFXEnabled=true;renderer.shadowMap.enabled=highTier;}
+ }
+ if(Math.abs(renderer.getPixelRatio()-adaptivePixelRatio)>.03){
+  renderer.setPixelRatio(adaptivePixelRatio);renderer.setSize(innerWidth,innerHeight,false);
+  if(composer){composer.setPixelRatio(adaptivePixelRatio);composer.setSize(innerWidth,innerHeight);}
+ }
  frames=0;last=now;
 }
- if(composer)composer.render();else renderer.render(scene,camera);
+ if(composer&&postFXEnabled)composer.render();else renderer.render(scene,camera);
 }
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(adaptivePixelRatio)});
