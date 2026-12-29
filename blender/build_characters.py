@@ -25,11 +25,12 @@ def import_fbx(path):
 
 def load_image(path, data=False):
     img = bpy.data.images.load(path)
+    if data:
+        img.colorspace_settings.name = 'Non-Color'  # before reading pixels: it drops the buffer
     w, h = img.size
+    img.pixels[0]  # force the file to be read
     if max(w, h) > 1024:
         img.scale(1024, max(1, round(1024 * h / w)))
-    if data:
-        img.colorspace_settings.name = 'Non-Color'
     return img
 
 def as_jpeg(img, tmp, name):
