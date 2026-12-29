@@ -102,6 +102,7 @@ const { chromium } = require('playwright');
     for (const p of [report.player, ...report.npcs]) {
       if (!p.human) problems.push(p.name + ': sin modelo 3D');
       else if (p.height < 1.45 || p.height > 1.95 || p.head < 1.25 || p.facesForward < 0.6) problems.push(JSON.stringify(p));
+      if (p.human && p.animationBroken) problems.push(p.name + ': clips GLB no reproducen movimiento; fallback procedural activo');
       if (p.human && !['idle', 'walk', 'run', 'talk'].every(clip => p.clips.includes(clip))) {
         problems.push(p.name + ': faltan clips de animación ' + JSON.stringify(p.clips));
       }
