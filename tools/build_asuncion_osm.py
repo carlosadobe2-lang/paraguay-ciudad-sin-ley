@@ -5,7 +5,7 @@ from pathlib import Path
 
 BASE = "https://geodata.paragu-ai.com/data/buildings_asuncion.geojson"
 CENTER_LON, CENTER_LAT = -57.6359, -25.2867
-LAT_PAD, LON_PAD = 0.0039, 0.0043
+LAT_PAD, LON_PAD = 0.00265, 0.00305  # aprox. 295 x 305 m: coincide con el mundo jugable de 650 m
 OUT = Path("data/asuncion-center.geojson")
 
 req = urllib.request.Request(BASE, headers={"User-Agent": "ParaguayCiudadSinLey/1.0 (game asset build)"})
