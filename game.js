@@ -584,6 +584,11 @@ function dressVehicle(v,slug,line){
   if(!source)return;
   const model=source.clone(true),holder=new THREE.Group();holder.add(model);
   holder.updateMatrixWorld(true);
+  const sourceBounds=new THREE.Box3().setFromObject(holder),sourceSize=sourceBounds.getSize(new THREE.Vector3());
+  if(!Number.isFinite(sourceSize.x)||!Number.isFinite(sourceSize.y)||!Number.isFinite(sourceSize.z)||Math.max(sourceSize.x,sourceSize.y,sourceSize.z)<.2){
+   console.warn('Modelo de vehículo inválido; se conserva el vehículo procedural:',slug);return;
+  }
+  holder.updateMatrixWorld(true);
   let box=new THREE.Box3().setFromObject(holder);const size=box.getSize(new THREE.Vector3());
   holder.rotation.y=size.z>size.x?Math.PI/2:0; // model front (+Z) to vehicle front (+X)
   holder.scale.setScalar(v.len/Math.max(size.x,size.z));
@@ -1007,8 +1012,11 @@ function makeNPC(data,x,z,index){
  actor.userData.speed=.8+Math.random()*.6;
  npcGroup.add(actor);actor.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});npcActors.push(actor);return actor;
 }
-for(let i=0;i<(isMobile?8:12);i++){
- makeNPC({},-44+i*8.3,i%2?10.6:-10.6,i);
+// Dense, visible street population with a wider spread around the starting district.
+for(let i=0;i<(isMobile?14:24);i++){
+ const lane=i%3===0?-10.6:i%3===1?10.6:15.2;
+ const x=-76+i*6.4;
+ makeNPC({},x,lane,i);
 }
 // Story characters stand at fixed, reachable places.
 const placeStoryNPC=(index,x,z)=>{
@@ -1054,8 +1062,15 @@ function skinnedBounds(root){
 }
 function attachHuman(actor,gltf,height){
  const label=actor.children.find(o=>o.isSprite)||null;
+ const model=cloneSkinned(gltf.scene);
+ const probe=new THREE.Group();probe.add(model);const candidateBounds=skinnedBounds(probe);
+ const candidateSize=candidateBounds.getSize(new THREE.Vector3());
+ if(!Number.isFinite(candidateSize.y)||candidateSize.y<.5||candidateSize.y>4||candidateSize.x<.05||candidateSize.z<.05){
+  console.warn('Modelo humano inválido; se conserva el peatón procedural:',actor.userData.name,candidateSize);
+  return;
+ }
  actor.clear();actor.scale.setScalar(1);
- const model=cloneSkinned(gltf.scene),holder=new THREE.Group();holder.add(model);
+ const holder=new THREE.Group();holder.add(model);
  model.traverse(o=>{if(o.isMesh){o.castShadow=highTier;o.frustumCulled=false;}});
  let box=skinnedBounds(holder);
  holder.scale.setScalar(height/Math.max(box.max.y-box.min.y,.001));
