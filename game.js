@@ -233,18 +233,20 @@ function optimizeBuildingMeshes(){
    batches.get(key).geometries.push(geometry);
   }
  }
+ const mergedMeshes=[];let mergeFailed=false;
  for(const batch of batches.values()){
   try{
    const merged=mergeGeometries(batch.geometries,false);
-   if(merged){
-    merged.computeBoundingSphere();
-    const mesh=new THREE.Mesh(merged,batch.material);
-    mesh.castShadow=batch.cast;mesh.receiveShadow=batch.receive;
-    world.add(mesh);
-   }
-  }catch(error){console.warn('No se pudo combinar un grupo de fachadas; se conserva el render original.',error);}
+   if(!merged)throw new Error('BufferGeometryUtils no pudo combinar las fachadas');
+   merged.computeBoundingSphere();
+   const mesh=new THREE.Mesh(merged,batch.material);
+   mesh.castShadow=batch.cast;mesh.receiveShadow=batch.receive;
+   mergedMeshes.push(mesh);
+  }catch(error){mergeFailed=true;console.warn('No se pudo combinar un grupo de fachadas; se conserva el render original.',error);}
   batch.geometries.forEach(geometry=>geometry.dispose());
  }
+ if(mergeFailed){mergedMeshes.forEach(mesh=>mesh.geometry.dispose());return;}
+ mergedMeshes.forEach(mesh=>world.add(mesh));
  const proxyGeometry=new THREE.BoxGeometry(1,1,1);
  const proxyMaterial=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:THREE.DoubleSide});
  for(const building of buildingGroups){
