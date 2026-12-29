@@ -697,15 +697,21 @@ function updateVehicle(dt){
  syncPlayerCar(dt,steer*.45);
  const p=body.translation();
  player.pos.set(p.x,0,p.z);player.yaw=Math.atan2(-forward.x,-forward.z);
- followCamera(new THREE.Vector3(p.x,p.y+.5,p.z),new THREE.Vector3(p.x-forward.x*7.5,p.y+2.4,p.z-forward.z*7.5));
+ followCamera(new THREE.Vector3(p.x,p.y+.5,p.z),new THREE.Vector3(p.x-forward.x*7.5,p.y+2.4,p.z-forward.z*7.5),dt);
 }
-// Third-person camera that never goes through walls.
-function followCamera(target,desired){
+// Third-person camera with exponential damping; resolve wall collision before smoothing.
+let cameraFollowReady=false;
+const cameraLookTarget=new THREE.Vector3();
+function followCamera(target,desired,dt=1/60){
  const dir=desired.clone().sub(target),len=dir.length();dir.normalize();
- camera.position.copy(desired);cameraRaycaster.set(target,dir);cameraRaycaster.far=len;
+ cameraRaycaster.set(target,dir);cameraRaycaster.far=len;
  const hits=cameraRaycaster.intersectObjects(buildingGroups,true);
- if(hits.length)camera.position.copy(target).addScaledVector(dir,Math.max(.6,hits[0].distance-.3));
- camera.lookAt(target);
+ const safeDesired=hits.length?target.clone().addScaledVector(dir,Math.max(.6,hits[0].distance-.3)):desired;
+ if(!cameraFollowReady){camera.position.copy(safeDesired);cameraLookTarget.copy(target);cameraFollowReady=true;}
+ const alpha=1-Math.exp(-dt*8.5);
+ camera.position.lerp(safeDesired,alpha);
+ cameraLookTarget.lerp(target,1-Math.exp(-dt*10));
+ camera.lookAt(cameraLookTarget);
 }
 
 
@@ -1131,20 +1137,30 @@ function holdBasket(actor){
 }
 
 let nearbyNPC=null;
+function dampAngle(current,target,dt,response=9){
+ const delta=Math.atan2(Math.sin(target-current),Math.cos(target-current));
+ return current+delta*(1-Math.exp(-response*dt));
+}
 function updateNPCs(dt){
  for(const actor of npcActors){
   const p=actor.position,u=actor.userData,t=u.target;
   const dxPlayer=player.pos.x-p.x,dzPlayer=player.pos.z-p.z;
   const playerDistanceSq=dxPlayer*dxPlayer+dzPlayer*dzPlayer;
   const near=playerDistanceSq<6.76,visibleRange=playerDistanceSq<2304;
-  let moving=false;
+  let moving=false,desiredSpeed=0;
   if(near&&!driving){
    const dx=player.pos.x-p.x,dz=player.pos.z-p.z;
-   actor.rotation.y=Math.atan2(-dx,-dz); // face whoever is talking to them
+   u.yawTarget=Math.atan2(-dx,-dz);
   }else if(!u.still){
    const dx=t.x-p.x,dz=t.z-p.z,dist=Math.hypot(dx,dz);
    if(dist<.4){t.set(u.origin.x+(Math.random()-.5)*14,0,u.origin.z);}
-   else{p.x+=dx/dist*u.speed*dt;p.z+=dz/dist*u.speed*dt;actor.rotation.y=Math.atan2(-dx,-dz);moving=true;}
+   else{u.yawTarget=Math.atan2(-dx,-dz);desiredSpeed=u.speed*Math.min(1,dist/1.1);}
+  }
+  actor.rotation.y=dampAngle(actor.rotation.y,u.yawTarget??actor.rotation.y,dt,7);
+  u.motionSpeed=THREE.MathUtils.damp(u.motionSpeed||0,desiredSpeed,5,dt);
+  if(u.motionSpeed>.06&&!near){
+   const dx=t.x-p.x,dz=t.z-p.z,dist=Math.max(.001,Math.hypot(dx,dz));
+   const step=Math.min(dist,u.motionSpeed*dt);p.x+=dx/dist*step;p.z+=dz/dist*step;moving=true;
   }
   u.physicsBody?.setNextKinematicTranslation({x:p.x,y:SIDEWALK+.87,z:p.z});
   const label=actor.children.find(o=>o.isSprite);if(label)label.visible=near; // names only up close
@@ -1400,6 +1416,7 @@ function drawMinimap(dt){
  mapCtx.fillStyle='#111';mapCtx.beginPath();mapCtx.arc(w-12,cy,9,0,7);mapCtx.fill();mapCtx.fillStyle='#fff';mapCtx.font='bold 11px Arial';mapCtx.textAlign='center';mapCtx.fillText('N',w-12,cy+4);
 }
 
+const playerMoveVelocity=new THREE.Vector3();
 function update(dt){
  saveTimer+=dt;if(saveTimer>=8){saveTimer=0;saveGameNow();}
  updateEnvironment(dt);updateTraffic(dt);
@@ -1415,8 +1432,11 @@ function update(dt){
  if(keys.KeyW)move.add(f);if(keys.KeyS)move.sub(f);if(keys.KeyD)move.add(r);if(keys.KeyA)move.sub(r);
  if(move.lengthSq())move.normalize();
  const fast=keys.ShiftLeft||keys.ShiftRight;
+ const desiredVelocity=move.clone().multiplyScalar(fast?5.2:2.1);
+ playerMoveVelocity.lerp(desiredVelocity,1-Math.exp(-(move.lengthSq()?11:15)*dt));
  const wall=keys.KeyC?nearestClimbable():null;player.climbing=!!wall;
  if(player.climbing){
+  playerMoveVelocity.set(0,0,0);
   player.vel.y=0;player.grounded=false;
   player.pos.y=Math.max(0,player.pos.y+((keys.KeyW?1:0)-(keys.KeyS?1:0))*2*dt);
   const slide=((keys.KeyD?1:0)-(keys.KeyA?1:0))*1.5*dt;
@@ -1430,7 +1450,7 @@ function update(dt){
   }
   playerBody.setTranslation({x:player.pos.x,y:player.pos.y+.92,z:player.pos.z},true);
  }else{
-  const desired=move.clone().multiplyScalar((fast?5.2:2.1)*dt);
+  const desired=playerMoveVelocity.clone().multiplyScalar(dt);
   if(keys.Space&&player.grounded){player.vel.y=5.2;player.grounded=false}
   player.vel.y=Math.max(-22,player.vel.y-19*dt);
   desired.y=player.vel.y*dt;
@@ -1445,8 +1465,11 @@ function update(dt){
  if(!player.climbing){const a=playerBody.translation();player.pos.set(a.x,Math.max(0,a.y-.92),a.z);}
  syncPlayerCar(dt,0);
  playerAvatar.position.copy(player.pos);
- const running=move.lengthSq()>0;
- if(running&&!player.climbing)playerAvatar.rotation.y=Math.atan2(-move.x,-move.z);
+ const running=playerMoveVelocity.lengthSq()>.035;
+ if(running&&!player.climbing){
+  const targetYaw=Math.atan2(-playerMoveVelocity.x,-playerMoveVelocity.z);
+  playerAvatar.rotation.y=dampAngle(playerAvatar.rotation.y,targetYaw,dt,13);
+ }
  else if(player.climbing||player.punchTimer>0)playerAvatar.rotation.y=player.yaw;
  if(playerAvatar.userData.human){
   playAction(playerAvatar,running?(fast?'run':'walk'):'idle',running?(fast?5.2/3.8:2.1/1.35):1);
@@ -1470,7 +1493,7 @@ function update(dt){
  // Over-the-shoulder camera, as in the reference picture.
  const target=player.pos.clone().add(new THREE.Vector3(r.x*.55,1.5,r.z*.55));
  const pitch=player.pitch;
- followCamera(target,target.clone().add(new THREE.Vector3(Math.sin(player.yaw)*3.5*Math.cos(pitch*.7),.9-pitch*2.2,Math.cos(player.yaw)*3.5*Math.cos(pitch*.7))));
+ followCamera(target,target.clone().add(new THREE.Vector3(Math.sin(player.yaw)*3.5*Math.cos(pitch*.7),.9-pitch*2.2,Math.cos(player.yaw)*3.5*Math.cos(pitch*.7))),dt);
  updateNPCs(dt);updatePolice(dt);
  drawMinimap(dt);
  marker.rotation.y+=dt*.7;ring.material.emissiveIntensity=1+Math.sin(clock.elapsedTime*3)*.5;
