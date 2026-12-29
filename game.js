@@ -705,10 +705,12 @@ heritageLandmark('EL CABILDO',-22,66,22,9,12,terracottaMat);
 heritageLandmark('ANTIGUA ESTACIÓN',22,66,25,8,13,heritageMat);
 // Wide Paraguay River horizon and Costanera promenade, lamps, benches and palms.
 // Real planar water reflection on capable GPUs; a cheap PBR water surface is the fallback.
-let river;
+let river,riverFallback=null;
 if(highTier){
  river=new Reflector(new THREE.PlaneGeometry(650,110),{clipBias:.002,textureWidth:1024,textureHeight:512,color:0x536f78});
  river.rotation.x=-Math.PI/2;river.position.set(0,-.17,-270);river.material.transparent=true;river.material.opacity=.86;
+ riverFallback=new THREE.Mesh(new THREE.PlaneGeometry(650,110),riverMat);
+ riverFallback.rotation.x=-Math.PI/2;riverFallback.position.set(0,-.18,-270);riverFallback.visible=false;world.add(riverFallback);
 }else{river=new THREE.Mesh(new THREE.PlaneGeometry(650,110),riverMat);river.rotation.x=-Math.PI/2;river.position.set(0,-.18,-270);}
 world.add(river);
 cube(world,0,.08,-211,650,.22,15,mats.sidewalk,false,true);
@@ -1347,9 +1349,11 @@ function animate(){
  if(currentFps<32){
   adaptivePixelRatio=Math.max(.55,adaptivePixelRatio-.12);
   if(composer&&postFXEnabled){postFXEnabled=false;renderer.shadowMap.enabled=false;}
+  if(riverFallback){river.visible=false;riverFallback.visible=true;}
  }else if(currentFps>42){
   adaptivePixelRatio=Math.min(cap,adaptivePixelRatio+.035);
   if(composer&&!postFXEnabled&&currentFps>48){postFXEnabled=true;renderer.shadowMap.enabled=highTier;}
+  if(riverFallback&&currentFps>48){river.visible=true;riverFallback.visible=false;}
  }
  if(Math.abs(renderer.getPixelRatio()-adaptivePixelRatio)>.03){
   renderer.setPixelRatio(adaptivePixelRatio);renderer.setSize(innerWidth,innerHeight,false);
