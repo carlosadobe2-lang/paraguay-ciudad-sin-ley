@@ -144,7 +144,7 @@ const { chromium } = require('playwright');
     if (errors.length) throw new Error(errors.slice(0, 12).join('\n'));
     console.log('Browser smoke test passed:', JSON.stringify({ desktop: desktopState, mobileTouchControls: touchControlsVisible }));
   } catch (error) {
-    console.error(error);
+    console.error(error, '\nBROWSER_DIAGNOSTICS:', errors.join('\n'));
     exitCode = 1;
   }
 
