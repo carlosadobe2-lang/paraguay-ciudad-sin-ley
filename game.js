@@ -1,5 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js';
 import { RGBELoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/RGBELoader.js';
 import RAPIER from 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.17.3/rapier.es.js';
 await RAPIER.init();
@@ -215,6 +216,47 @@ for(let gx=-4;gx<=4;gx++)for(let gz=-4;gz<=4;gz++){
   makeBuilding(x,z,seed++);
  }
 }
+
+// Merge facade meshes by material to reduce thousands of draw calls while retaining
+// individual invisible building proxies for collision, climbing and camera obstruction.
+function optimizeBuildingMeshes(){
+ world.updateMatrixWorld(true);
+ const batches=new Map();
+ for(const building of buildingGroups){
+  if(!building.userData.dimensions)continue;
+  for(const child of [...building.children]){
+   if(!child.isMesh||!child.geometry||!child.material)continue;
+   const key=child.material.uuid+'_'+(child.castShadow?1:0)+'_'+(child.receiveShadow?1:0);
+   if(!batches.has(key))batches.set(key,{material:child.material,cast:child.castShadow,receive:child.receiveShadow,geometries:[]});
+   const geometry=child.geometry.clone();
+   child.updateMatrixWorld(true);geometry.applyMatrix4(child.matrixWorld);
+   batches.get(key).geometries.push(geometry);
+  }
+ }
+ for(const batch of batches.values()){
+  try{
+   const merged=mergeGeometries(batch.geometries,false);
+   if(merged){
+    merged.computeBoundingSphere();
+    const mesh=new THREE.Mesh(merged,batch.material);
+    mesh.castShadow=batch.cast;mesh.receiveShadow=batch.receive;
+    world.add(mesh);
+   }
+  }catch(error){console.warn('No se pudo combinar un grupo de fachadas; se conserva el render original.',error);}
+  batch.geometries.forEach(geometry=>geometry.dispose());
+ }
+ const proxyGeometry=new THREE.BoxGeometry(1,1,1);
+ const proxyMaterial=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:THREE.DoubleSide});
+ for(const building of buildingGroups){
+  const dims=building.userData.dimensions;if(!dims)continue;
+  for(const child of [...building.children])building.remove(child);
+  const proxy=new THREE.Mesh(proxyGeometry,proxyMaterial);
+  proxy.position.y=dims.h/2;proxy.scale.set(dims.w,dims.h,dims.d);
+  building.add(proxy);
+ }
+ console.info('Fachadas optimizadas por material:',batches.size,'lotes de geometría.');
+}
+optimizeBuildingMeshes();
 
 // Rapier physics: solid ground and static building collision bodies.
 const groundBody=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.35,0));
