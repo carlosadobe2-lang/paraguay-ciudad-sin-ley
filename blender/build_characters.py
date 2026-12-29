@@ -24,6 +24,21 @@ CLIPS = {
     'run': 'all_animations_max_motextr_xy/{g}_run_neutral',
     'talk': 'all_animations_max_motextr_static/{g}_gestic_talk_neutral_01',
 }
+# Extra full-body transitions are baked onto the protagonist's exact Rocketbox rig.
+PLAYER_CLIPS = {
+    'idle_breathe': 'all_animations_max_motextr_static/{g}_idle_breathe_01',
+    'crouch_idle': 'all_animations_max_motextr_static/{g}_crouch_idle',
+    'walk_fast': 'all_animations_max_motextr_xy/{g}_walk_fast_01',
+    'run_fast': 'all_animations_max_motextr_xy/{g}_run_fast_01',
+    'walk_start': 'all_animations_max_motextr_xy/{g}_walk_start',
+    'walk_stop': 'all_animations_max_motextr_xy/{g}_walk_stop',
+    'run_start': 'all_animations_max_motextr_xy/{g}_run_start',
+    'run_stop': 'all_animations_max_motextr_xy/{g}_run_stop',
+    'crouch_in': 'all_animations_max_motextr_xy/{g}_crouch_in',
+    'crouch_out': 'all_animations_max_motextr_xy/{g}_crouch_out',
+    'turn_left_90': 'all_animations_max_motextr_xyz/{g}_turn_left_90',
+    'turn_right_90': 'all_animations_max_motextr_xyz/{g}_turn_right_90',
+}
 
 def import_fbx(path):
     before = set(bpy.data.objects)
@@ -197,7 +212,10 @@ for name, folder in AVATARS.items():
     armature.animation_data_clear()
     armature.animation_data_create()
     gender = 'f' if name.startswith('female') else 'm'
-    for clip, path in CLIPS.items():
+    clip_set = dict(CLIPS)
+    if name == PLAYER:
+        clip_set.update(PLAYER_CLIPS)
+    for clip, path in clip_set.items():
         before = set(bpy.data.actions)
         imported = import_fbx(os.path.join(src, 'Assets', 'Animations', path.format(g=gender) + '.max.fbx'))
         rig = next((o for o in imported if o.type == 'ARMATURE'), None)
@@ -251,8 +269,8 @@ for name, folder in AVATARS.items():
         if source_slot is not None:
             strip.action_slot = source_slot
         track.mute = False
-    if len(armature.animation_data.nla_tracks) != len(CLIPS):
-        raise RuntimeError('Expected four animation tracks for ' + name)
+    if len(armature.animation_data.nla_tracks) != len(clip_set):
+        raise RuntimeError('Animation track count mismatch for ' + name + ': ' + str(len(armature.animation_data.nla_tracks)) + ' != ' + str(len(clip_set)))
     target = os.path.join(out, name + '.glb')
     bpy.ops.export_scene.gltf(filepath=target, export_format='GLB', export_animations=True,
                               export_animation_mode='ACTIONS', export_image_format='AUTO')
