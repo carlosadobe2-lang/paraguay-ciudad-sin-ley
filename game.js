@@ -410,6 +410,21 @@ for(let i=0;i<(isMobile?4:8);i++){
  const lane=dir>0?-3.8:3.8;
  createTrafficCar((i*71-230),lane,dir,[0x9e3930,0xc1c1b8,0x345b78,0x6b795b,0x252a2d,0xb38b43][i%6],7.5+(i%4)*1.8);
 }
+// Replace distant traffic silhouettes with a CC0 textured sedan when the asset is available.
+new GLTFLoader().load('./assets/vehicles/black-car.glb',gltf=>{
+ const template=gltf.scene;
+ const bounds=new THREE.Box3().setFromObject(template);
+ const size=bounds.getSize(new THREE.Vector3());
+ const scale=4.15/Math.max(size.x,size.z);
+ for(const car of trafficCars){
+  const model=template.clone(true);
+  model.scale.setScalar(scale);
+  const fitted=new THREE.Box3().setFromObject(model);
+  model.position.y-=fitted.min.y;
+  car.root.clear();car.root.add(model);car.wheels=[];
+ }
+ console.info('Sedán CC0 realista cargado para el tráfico.');
+},undefined,error=>console.info('Se mantiene el tráfico local:',error));
 function updateTraffic(dt){
  for(const car of trafficCars){
   car.root.position.x+=car.direction*car.speed*dt;
