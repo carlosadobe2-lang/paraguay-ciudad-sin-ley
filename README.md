@@ -5,7 +5,9 @@ Juego 3D de mundo abierto directamente en el navegador (Three.js / WebGL).
 - Cámara de tercera persona y protagonista visible.
 - Ampliación del escenario con hitos estilizados inspirados en el Centro Histórico: Palacio de López, Panteón Nacional, Cabildo y Antigua Estación.
 - Corredor ribereño de la Costanera con superficie fluvial, paseo, luminarias, bancos y vegetación.
-- Edificios alineados a las calles (ya no se dibujan las huellas de OpenStreetMap, que no coincidían con las calles del juego).
+- Red vial del Centro obtenida de OpenStreetMap (vías, jerarquía y geometría convertidas a metros locales durante el build); si Overpass no responde, se conserva el trazado procedural de respaldo.
+- Fachadas y edificios siguen siendo una reconstrucción procedural alineada al sistema de manzanas del juego; las huellas catastrales todavía no sustituyen de forma integral a esos volúmenes.
+- Datos cartográficos © colaboradores de OpenStreetMap, disponibles bajo ODbL.
 - Superficies PBR CC0 de asfalto, hormigón, revoque y ladrillo, con mapas de color, normales y rugosidad.
 - La reconstrucción es una interpretación a escala de videojuego, no una réplica topográfica milimétrica. Para precisión catastral se necesitan GIS, planos, mediciones y fotogrametría autorizada.
 
