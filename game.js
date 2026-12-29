@@ -370,7 +370,7 @@ for(let i=0;i<(isMobile?16:28);i++){
 const flores=makeNPC({name:'José Asunción Flores',role:'Compositor · creador de la guarania',shirt:'292f36',pants:'24272b',hair:1,hat:false,historic:true,prop:'guitar'},-5,23,5);
 const mangore=makeNPC({name:'Agustín Pío Barrios “Mangoré”',role:'Guitarrista y compositor',shirt:'6b4b36',pants:'282b31',hair:2,historic:true,prop:'guitar'},5,23,5);
 function namePlate(actor){
- const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d);
+ const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');
  ctx.fillStyle=actor.userData.historic?'#6b4b20dd':'#14201ddd';ctx.fillRect(0,0,512,96);
  ctx.fillStyle='#f5e8cb';ctx.font='bold 29px Arial';ctx.textAlign='center';ctx.fillText(actor.userData.name,256,39);
  ctx.fillStyle='#e3bb69';ctx.font='20px Arial';ctx.fillText(actor.userData.role,256,70);
@@ -429,12 +429,12 @@ function update(dt){
  if(keys.KeyW)move.add(f);if(keys.KeyS)move.sub(f);if(keys.KeyD)move.add(r);if(keys.KeyA)move.sub(r);
  if(move.lengthSq())move.normalize();
  player.pos.addScaledVector(move,(keys.ShiftLeft||keys.ShiftRight?12:6.5)*dt);
- playerAvatar.position.copy(player.pos);if(move.lengthSq())player.yaw=Math.atan2(-move.x,-move.z);
+ playerAvatar.position.copy(player.pos);if(move.lengthSq())playerAvatar.userData.facingYaw=Math.atan2(-move.x,-move.z);
  if(keys.Space&&player.grounded){player.vel.y=7;player.grounded=false}
  player.vel.y-=19*dt;player.pos.y+=player.vel.y*dt;
  if(player.pos.y<0){player.pos.y=0;player.vel.y=0;player.grounded=true}
  player.pos.x=THREE.MathUtils.clamp(player.pos.x,-300,300);player.pos.z=THREE.MathUtils.clamp(player.pos.z,-300,300);
- playerAvatar.position.copy(player.pos);playerAvatar.rotation.y=player.yaw+Math.PI;
+ playerAvatar.position.copy(player.pos);playerAvatar.rotation.y=playerAvatar.userData.facingYaw??0;
  const running=move.lengthSq()>0,phase=clock.elapsedTime*(keys.ShiftLeft||keys.ShiftRight?12:8);
  const limbs=playerAvatar.userData.limbs;limbs.legs[0].rotation.x=running?Math.sin(phase)*.58:0;limbs.legs[1].rotation.x=running?-Math.sin(phase)*.58:0;limbs.arms[0].rotation.x=running?-Math.sin(phase)*.42:0;limbs.arms[1].rotation.x=running?Math.sin(phase)*.42:0;
  const camOffset=new THREE.Vector3(Math.sin(player.yaw)*7.2,3.4+player.pitch*2,Math.cos(player.yaw)*7.2);
