@@ -6,10 +6,13 @@ import numpy as np
 src, out = sys.argv[sys.argv.index('--') + 1:][:2]
 os.makedirs(out, exist_ok=True)
 
-AVATARS = {f'male{i}': f'Adults/Male_Adult_{i:02d}' for i in range(1, 6)}
-AVATARS.update({f'female{i}': f'Adults/Female_Adult_{i:02d}' for i in range(1, 6)})
-AVATARS['police'] = 'Professions/Police_Male_01'
-AVATARS['female1'] = 'Adults/Female_Adult_15'  # vendor: blouse and black skirt
+# Keep only one fallback rig per gender plus police. High-detail CC0 models are
+# the primary crowd; building ten duplicate Rocketbox variants made CI needlessly slow.
+AVATARS = {
+    'male1': 'Adults/Male_Adult_01',
+    'female1': 'Adults/Female_Adult_15',  # vendor: blouse and black skirt
+    'police': 'Professions/Police_Male_01',
+}
 PLAYER = 'male1'  # repainted: red / cream / navy hoodie and black shorts
 CLIPS = {
     'idle': 'all_animations_max_motextr_static/{g}_idle_neutral_01',
