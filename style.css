@@ -5,3 +5,5 @@
 #vehicle-hud{display:none;position:fixed;left:50%;bottom:54px;transform:translateX(-50%);z-index:3;padding:10px 18px;background:#111c;color:#e8e2d4;border:1px solid #ffffff30;letter-spacing:2px;font-size:10px;text-shadow:0 2px 6px #000}
 #vehicle-hud strong{font-size:25px;color:#f0c56c;margin:0 5px;font-variant-numeric:tabular-nums}
 #vehicle-hud small{font-size:9px;color:#c9c2b2}
+
+#minimap{position:fixed;left:22px;top:105px;width:150px;height:150px;z-index:3;pointer-events:none;filter:drop-shadow(0 3px 10px #0008)}@media(max-width:760px){#minimap{top:155px;left:12px;width:112px;height:112px}.stats{max-width:90vw}}
