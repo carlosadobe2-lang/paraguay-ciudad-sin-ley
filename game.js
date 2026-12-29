@@ -390,7 +390,7 @@ for(let i=0;i<14;i++)car(-19+(i%4)*2.5,-115+Math.floor(i/4)*55,[0x9e3930,0xaaa99
 // Living street traffic: lightweight animated vehicles on the main avenue.
 const trafficCars=[];
 function createTrafficCar(x,z,direction,color,speed){
- const root=new THREE.Group();root.position.set(x,.02,z);root.rotation.y=direction>0?-Math.PI/2:Math.PI/2;world.add(root);
+ const root=new THREE.Group();root.position.set(x,.02,z);root.rotation.y=direction>0?0:Math.PI;world.add(root);
  const paint=new THREE.MeshStandardMaterial({color,metalness:.42,roughness:.34});
  const glass=new THREE.MeshPhysicalMaterial({color:0x172a31,metalness:.15,roughness:.16,clearcoat:.8});
  const rubber=new THREE.MeshStandardMaterial({color:0x111315,roughness:.95});
@@ -420,6 +420,7 @@ new GLTFLoader().load('./assets/vehicles/black-car.glb',gltf=>{
  for(const car of trafficCars){
   const model=template.clone(true);
   model.scale.setScalar(scale);
+  model.rotation.y=Math.PI/2;
   const fitted=new THREE.Box3().setFromObject(model);
   model.position.y-=fitted.min.y;
   car.root.clear();car.root.add(model);car.wheels=[];
@@ -486,7 +487,7 @@ function updateVehicle(dt){
  let velocity=body.linvel(),rotation=body.rotation();
  const preImpactSpeed=Math.hypot(velocity.x,velocity.z);
  const q=new THREE.Quaternion(rotation.x,rotation.y,rotation.z,rotation.w);
- const forward=new THREE.Vector3(0,0,-1).applyQuaternion(q);
+ const forward=new THREE.Vector3(1,0,0).applyQuaternion(q);
  const speed=Math.hypot(velocity.x,velocity.z);$('vehicle-speed').textContent=Math.round(speed*3.6);
  const throttle=(keys.KeyW?1:0)-(keys.KeyS?1:0);
  const steer=(keys.KeyA?1:0)-(keys.KeyD?1:0);
@@ -511,7 +512,7 @@ function updateVehicle(dt){
  const v=body.linvel(),signedSpeed=v.x*forward.x+v.z*forward.z;
  for(const wheel of playerCar.wheels){wheel.rotation.x=steer*.24;wheel.children[0].rotation.x+=signedSpeed*dt*2.5;wheel.children[1].rotation.x=wheel.children[0].rotation.x;}
  player.pos.set(p.x,Math.max(0,p.y-.43),p.z);player.yaw=yaw;
- const camOffset=new THREE.Vector3(Math.sin(yaw)*8,4.1,Math.cos(yaw)*8);
+ const camOffset=forward.clone().multiplyScalar(-8).add(new THREE.Vector3(0,4.1,0));
  const camTarget=new THREE.Vector3(p.x,p.y+.9,p.z),camDesired=new THREE.Vector3(p.x+camOffset.x,p.y+camOffset.y,p.z+camOffset.z);
  const camDir=camDesired.clone().sub(camTarget),camLen=camDir.length();camDir.normalize();
  camera.position.copy(camDesired);cameraRaycaster.set(camTarget,camDir);
