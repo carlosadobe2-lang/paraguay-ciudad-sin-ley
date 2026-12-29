@@ -41,6 +41,9 @@ const { chromium } = require('playwright');
     require('fs').mkdirSync('screenshots', { recursive: true });
     await desktop.screenshot({ path: 'screenshots/inicio.png', timeout: 120000 });
     console.log('WHEELS', await desktop.evaluate(() => JSON.stringify([window.__debug.playerCar, ...window.__debug.trafficCars].map(c => [c.wheels.filter(w => w.node).length, c.root.children.length]))));
+    const wheelCounts = await desktop.evaluate(() => [window.__debug.playerCar, ...window.__debug.trafficCars].map(c => c.wheels.length));
+    console.log('WHEEL_COUNTS', JSON.stringify(wheelCounts));
+    if (wheelCounts.some(count => count !== 4)) throw new Error('Algún vehículo no conserva sus cuatro ruedas: ' + JSON.stringify(wheelCounts));
     const report = await desktop.evaluate(() => {
       const { playerAvatar, npcActors, trafficCars, playerCar, player, THREE, skinnedBounds } = window.__debug;
       const person = actor => {
