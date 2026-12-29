@@ -1268,21 +1268,31 @@ function updateNPCs(dt){
    if(dist<.4){t.set(u.origin.x+(Math.random()-.5)*14,0,u.origin.z);}
    else{u.yawTarget=Math.atan2(-dx,-dz);desiredSpeed=u.speed*Math.min(1,dist/1.1);}
   }
-  actor.rotation.y=dampAngle(actor.rotation.y,u.yawTarget??actor.rotation.y,dt,7);
-  u.motionSpeed=THREE.MathUtils.damp(u.motionSpeed||0,desiredSpeed,5,dt);
+  const oldYaw=actor.rotation.y;
+  actor.rotation.y=dampAngle(actor.rotation.y,u.yawTarget??actor.rotation.y,dt,5.5);
+  u.motionSpeed=THREE.MathUtils.damp(u.motionSpeed||0,desiredSpeed,4.2,dt);
   if(u.motionSpeed>.06&&(!near||u.panicTimer>0)){
    const dx=t.x-p.x,dz=t.z-p.z,dist=Math.max(.001,Math.hypot(dx,dz));
    const step=Math.min(dist,u.motionSpeed*dt);p.x+=dx/dist*step;p.z+=dz/dist*step;moving=true;
   }
+  const turnDelta=Math.atan2(Math.sin(actor.rotation.y-oldYaw),Math.cos(actor.rotation.y-oldYaw));
+  if(u.hitTimer<=0){
+   actor.rotation.z=THREE.MathUtils.damp(actor.rotation.z,THREE.MathUtils.clamp(-turnDelta*2.2,-.075,.075),5,dt);
+   actor.rotation.x=THREE.MathUtils.damp(actor.rotation.x,moving?-.035:0,4,dt);
+  }
   u.physicsBody?.setNextKinematicTranslation({x:p.x,y:SIDEWALK+.87,z:p.z});
   const label=actor.children.find(o=>o.isSprite);if(label)label.visible=near; // names only up close
-  const phase=u.walkPhase+=dt*(moving?6:1.5);
+  const gaitMode=u.panicTimer>0?'run':'walk';
+  const gaitRate=moving?THREE.MathUtils.clamp(u.motionSpeed/(gaitMode==='run'?3.0:1.05),.7,1.55):1;
+  const phase=u.walkPhase+=dt*(moving?gaitRate*(gaitMode==='run'?10.5:8.2):1.5);
+  if(moving)actor.position.y=SIDEWALK+Math.abs(Math.sin(phase*2))*.022;
+  else actor.position.y=THREE.MathUtils.damp(actor.position.y,SIDEWALK,5,dt);
   if(u.human){
    if(visibleRange){
-    playAction(actor,moving?'walk':(near?'talk':'idle'),moving?u.speed/1.35:1,dt);
-    // Update visible rigs every rendered frame; 12–24 Hz stepping creates visibly robotic motion.
+    playAction(actor,moving?gaitMode:(near?'talk':'idle'),moving?gaitRate:1,dt);
+    // Advance rig animation at display refresh; no low-rate stepping.
     u.mixer.update(dt);
-    if(!u.active)proceduralHumanPose(actor,moving?'walk':(near?'talk':'idle'),phase);
+    if(!u.active)proceduralHumanPose(actor,moving?gaitMode:(near?'talk':'idle'),phase);
     if(u.basket&&playerDistanceSq<400)holdBasket(actor);
    }
   }else if(u.limbs&&visibleRange){
