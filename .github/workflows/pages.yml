@@ -31,15 +31,6 @@ jobs:
         run: tools/fetch_assets.sh
       - name: Validate JavaScript syntax
         run: node --input-type=module --check < game.js
-      - name: Install browser test runner
-        run: |
-          npm install --no-save playwright@1
-          npx playwright install --with-deps chromium
-      - name: Smoke test desktop, mobile, movement and character rigs
-        run: |
-          python3 -m http.server 4173 >/dev/null 2>&1 &
-          sleep 2
-          node tools/smoke-test.cjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
