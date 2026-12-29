@@ -292,6 +292,21 @@ for(let z=-165;z<=165;z+=44){
  const wire=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),wireMat);world.add(wire);
 }
 
+
+// Warm street lamps and local pools of light for the evening cycle.
+const streetLampLights=[];
+const lampMetal=new THREE.MeshStandardMaterial({color:0x333b3b,metalness:.72,roughness:.48});
+const lampGlow=new THREE.MeshStandardMaterial({color:0xffd58b,emissive:0xffa83a,emissiveIntensity:1.6,roughness:.3});
+for(let i=-3;i<=3;i++){
+ for(const side of [-1,1]){
+  const x=i*44,z=side*9.4;
+  cylinder(world,x,3.1,z,.085,.11,6.2,lampMetal,8);
+  const arm=cube(world,x+1.0,6.05,z,.12,.12,.95,lampMetal);arm.rotation.z=-.12;
+  const lamp=cube(world,x+1.38,5.94,z,.42,.15,.3,lampGlow,false);
+  const light=new THREE.PointLight(0xffc77b,0,24,2);light.position.set(x+1.38,5.7,z);world.add(light);streetLampLights.push(light);
+ }
+}
+
 // Blue corner street-name plates inspired by Asuncion signage.
 const streetNames=['PALMA','ESTRELLA','OLIVA','INDEPENDENCIA NACIONAL','CHILE','ALBERDI','14 DE MAYO','15 DE AGOSTO','N.S. DE LA ASUNCIÓN','PARAGUAYO INDEPENDIENTE','COLÓN','AYOLAS','CERRO CORÁ','AZARA','ANTEQUERA','TACUARY'];
 function streetPlate(label){const c=document.createElement('canvas');c.width=512;c.height=112;const g=c.getContext('2d');g.fillStyle='#164d78';g.fillRect(0,0,512,112);g.strokeStyle='#e7edf0';g.lineWidth=7;g.strokeRect(4,4,504,104);g.fillStyle='#fff';g.font='bold 38px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(label,256,57,475);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshStandardMaterial({map:t,roughness:.7,metalness:.12,side:THREE.DoubleSide});}
@@ -831,7 +846,7 @@ $('play').onclick=()=>{$('start').style.display='none';renderer.domElement.reque
 const clock=new THREE.Clock();let frames=0,last=performance.now();
 
 // Slow daylight cycle: warm Paraguayan afternoon gradually transitions to evening.
-let dayClock=0;
+let dayClock=.33;
 const skyDay=new THREE.Color(0xa8c0c8),skyDusk=new THREE.Color(0x8b7180),skyNight=new THREE.Color(0x101b2c);
 const hemi=scene.children.find(o=>o.isHemisphereLight);
 function updateEnvironment(dt){
@@ -845,6 +860,7 @@ function updateEnvironment(dt){
  sun.intensity=.18+daylight*3.0;
  hemi.intensity=.38+daylight*1.45;
  renderer.toneMappingExposure=.78+daylight*.34;
+ for(const lamp of streetLampLights)lamp.intensity=(1-daylight)*1.8;
 }
 
 
