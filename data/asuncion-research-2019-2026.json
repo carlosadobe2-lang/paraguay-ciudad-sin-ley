@@ -1,0 +1,14 @@
+{
+  "scope":"Investigación documental de referencias públicas para orientar arte y narrativa. No equivale a fotogrametría ni a levantamiento topográfico.",
+  "timeline":[
+    {"year":2019,"focus":"Línea base visual del centro y la Costanera; preservar mezcla de comercio, patrimonio y movilidad cotidiana.","evidence":"Referencias urbanas y fotográficas históricas a recopilar en futuras iteraciones."},
+    {"year":2020,"focus":"Prácticas culturales comunitarias y patrimonio inmaterial; contexto del tereré y artesanía.","sources":["https://cultura.gov.py/2025/09/terere/"]},
+    {"year":2021,"focus":"Tejidos, artesanía popular e indígena; ao po'i y ñandutí documentados por el Museo del Barro.","sources":["https://www.youtube.com/watch?v=M1eM2J3qAjo"]},
+    {"year":2022,"focus":"Planificación del área de intervención: Centro Histórico, Costanera, Chacarita, Parque Caballero y Banco San Miguel.","sources":["https://www.asuncion.gov.py/wp-content/uploads/2022/07/RE_PV-asuncion.pdf"]},
+    {"year":2023,"focus":"Expo Tereré en el centro: termos, guampas, artesanía, gastronomía y música.","sources":["https://cultura.gov.py/2023/02/expo-terere-se-desarrolla-en-el-centro-de-asuncion/"]},
+    {"year":2024,"focus":"Proyecto de resiliencia urbana de la franja costera y puesta en valor del patrimonio.","sources":["https://mopc.gov.py/uplmoo9eib8eefou3ooze4y/2024/07/MGAS-_-Paraguay-Febrero-2024_-sersion-3.pdf"]},
+    {"year":2025,"focus":"Licitación y diseño de revitalización del Centro Histórico: El Paraguayo Independiente, plazas, Plaza Uruguaya, calle Palma y Antigua Estación.","sources":["https://mopc.gov.py/mopc-licita-obras-para-revitalizar-el-centro-historico-de-asuncion/","https://mopc.gov.py/el-centro-historico-de-asuncion-avanza-con-obras-hacia-su-quinto-centenario/"]},
+    {"year":2026,"focus":"Restauración de La Recova y acciones de resiliencia urbana y recuperación de espacios públicos.","sources":["https://cultura.gov.py/2026/01/la-recova-inicia-su-restauracion-como-puerta-de-entrada-a-los-500-anos-de-asuncion/","https://resilienciaurbana.gov.py/"]}
+  ],
+  "accuracy_note":"El juego actual incorpora hitos estilizados y un corredor fluvial interpretativo. Para lograr semejanza milimétrica hacen falta planos, GIS, ortofotos/Street View con permisos, mediciones y modelos fotogramétricos; no se deben inventar dimensiones como si fueran datos oficiales."
+}
