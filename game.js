@@ -1113,7 +1113,8 @@ function attachHuman(actor,gltf,height){
  if(label){label.position.set(0,height+.3,0);actor.add(label);}
  const mixer=new THREE.AnimationMixer(model),actions={};
  for(const name of ['idle','walk','run','talk','idle_breathe','idle_look_around','walk_fast','run_fast','walk_start','walk_stop','run_start','run_stop','crouch_idle','crouch_in','crouch_out','turn_left_90','turn_right_90']){
-  const clip=gltf.animations.find(c=>c.name.toLowerCase().replace(/[^a-z]/g,'').includes(name));
+  const normalized=name.replace(/[^a-z]/g,'');
+  const clip=gltf.animations.find(c=>c.name.toLowerCase().replace(/[^a-z]/g,'').includes(normalized));
   if(clip)actions[name]=mixer.clipAction(clip);
  }
  const restBones=[];
@@ -1157,7 +1158,7 @@ function playPlayerAction(actor,name,speed=1,dt=1/60){
  else if((name==='walk'||name==='walk_fast')&&previous==='idle_breathe')transition='walk_start';
  else if(name==='idle_breathe'&&(previous==='walk'||previous==='walk_fast'))transition='walk_stop';
  else if(name==='run_fast'&&previous!=='run_fast')transition='run_start';
- else if(previous==='run_fast'&&(name==='walk'||name==='walk_fast'))transition='run_stop';
+ else if(previous==='run_fast'&&(name==='walk'||name==='walk_fast'||name==='idle_breathe'))transition='run_stop';
  const clip=transition&&actions[transition];
  if(clip){
   clip.reset().setLoop(THREE.LoopOnce,1);clip.clampWhenFinished=true;clip.fadeIn(.12).play();
