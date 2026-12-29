@@ -1218,25 +1218,23 @@ function apron(){
 }
 let policeModel=null;
 async function loadPeople(){
- // Load the two high-detail CC0 rigged humans first; only fetch the heavier MIT
- // fallback crowd if a CC0 model is unavailable.
- const [cc0Male,cc0Female]=await Promise.all([loadGLB('cc0-male'),loadGLB('cc0-female')]);
- let males=cc0Male?[cc0Male]:[],females=cc0Female?[cc0Female]:[];
- if(!males.length||!females.length){
-  const [legacyMales,legacyFemales]=await Promise.all([
-   males.length?Promise.resolve([]):Promise.all([1].map(i=>loadGLB('male'+i))),
-   females.length?Promise.resolve([]):Promise.all([1].map(i=>loadGLB('female'+i)))
-  ]);
-  males.push(...legacyMales.filter(Boolean));females.push(...legacyFemales.filter(Boolean));
- }
- policeModel=await loadGLB('police');
- if(males.length)attachHuman(playerAvatar,males[0],HEIGHTS.m);
- let m=1,f=1;
+ // Use six genuinely different Rocketbox meshes for the pedestrian crowd.
+ // The CC0 Grab3D rigs remain available for the player, but are not cloned
+ // across every NPC (that was the source of the repeated-face problem).
+ const names=['male1','male2','male3','female1','female2','female3','cc0-male','cc0-female','police'];
+ const loaded=await Promise.all(names.map(loadGLB));
+ const assets=Object.fromEntries(names.map((name,i)=>[name,loaded[i]]));
+ const males=['male1','male2','male3'].map(n=>assets[n]).filter(Boolean);
+ const females=['female1','female2','female3'].map(n=>assets[n]).filter(Boolean);
+ policeModel=assets.police||null;
+ const playerModel=assets['cc0-male']||males[0];
+ if(playerModel)attachHuman(playerAvatar,playerModel,HEIGHTS.m);
  npcActors.forEach((actor,index)=>{
-  if(index===1&&females.length){attachHuman(actor,females[0],HEIGHTS.f);return;} // chipera
   const g=gender(actor),pool=g==='f'?females:males;
   if(!pool.length)return;
-  const model=pool[(g==='f'?f++:m++)%pool.length];
+  // Stable round-robin distribution: adjacent pedestrians get different faces,
+  // silhouettes, hair and clothing instead of clones of one base mesh.
+  const model=pool[index%pool.length];
   attachHuman(actor,model,HEIGHTS[g]*(.97+Math.random()*.06));
  });
  if(chipera){
