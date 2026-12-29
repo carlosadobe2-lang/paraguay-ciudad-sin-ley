@@ -742,9 +742,10 @@ function attachRealHuman(actor, template, animated=false, clips=[]) {
   if(label)label.position.y=2.7;
   if(animated && clips.length) {
     actor.userData.mixer=new THREE.AnimationMixer(model);
-    actor.userData.clips=clips;
-    const preferred=clips.find(c=>/idle/i.test(c.name))||clips.find(c=>/walk/i.test(c.name))||clips[0];
-    actor.userData.activeAction=actor.userData.mixer.clipAction(preferred);
+    const idleClip=clips.find(c=>/idle|stand|breath/i.test(c.name))||clips[0];
+    const walkClip=clips.find(c=>/walk|run|jog/i.test(c.name))||idleClip;
+    actor.userData.actions={idle:actor.userData.mixer.clipAction(idleClip),walk:actor.userData.mixer.clipAction(walkClip)};
+    actor.userData.activeAction=actor.userData.actions.idle;
     actor.userData.activeAction.play();
   }
 }
@@ -757,14 +758,14 @@ Promise.allSettled([loadHumanTemplate(HUMAN_ASSETS.casual),loadHumanTemplate(HUM
   npcActors.forEach((actor,i)=>{
     const isFemale=['chipera','artesana','vecina'].some(role=>(actor.userData.role||'').toLowerCase().includes(role));
     const template=humanTemplates[isFemale?1:0]||humanTemplates.find(Boolean);
-    if(template) attachRealHuman(actor,template);
+    if(template){attachRealHuman(actor,template);actor.userData.staticPose=true;}
   });
   // Player uses the realistic male asset until the supplied Blender rig pack is exported.
-  if(humanTemplates[0]) attachRealHuman(playerAvatar,humanTemplates[0]);
+  if(humanTemplates[0]){attachRealHuman(playerAvatar,humanTemplates[0]);playerAvatar.userData.staticPose=true;}
   // Prefer a rigged, animated 1.8 m protagonist when the optional CC0 pack is available.
   humanAssetLoader.load('./assets/characters/player-rigged.glb',gltf=>{
     const clips=gltf.animations||[];
-    attachRealHuman(playerAvatar,gltf.scene,true,clips);
+    attachRealHuman(playerAvatar,gltf.scene,true,clips);playerAvatar.userData.staticPose=false;
     // Reuse the same properly rigged pedestrian model for male crowd actors.
     npcActors.forEach(actor=>{
       const role=(actor.userData.role||'').toLowerCase();
@@ -823,14 +824,19 @@ let nearbyNPC=null;
 function updateNPCs(dt){
  for(const actor of npcActors){
   const p=actor.position,t=actor.userData.target;
-  if(actor.userData.mixer){actor.userData.mixer.timeScale=1;actor.userData.mixer.update(dt);}
   if(actor.userData.staticPose){actor.rotation.y+=Math.sin(clock.elapsedTime*.35+actor.id)*dt*.035;continue;}
   if(actor.userData.historic){actor.userData.walkPhase+=dt*1.2;continue}
   const dx=t.x-p.x,dz=t.z-p.z,dist=Math.hypot(dx,dz);
-  if(dist<.65||dist>14){actor.userData.target.set(actor.userData.origin.x+(Math.random()-.5)*9,0,actor.userData.origin.z+(Math.random()-.5)*9)}
-  else {p.x+=dx/dist*actor.userData.speed*dt;p.z+=dz/dist*actor.userData.speed*dt;actor.rotation.y=Math.atan2(-dx,-dz)}
+  let moving=false;
+  if(dist<.65||dist>14){actor.userData.target.set(actor.userData.origin.x+(Math.random()-.5)*9,0,actor.userData.origin.z+(Math.random()-.5)*9);}
+  else {p.x+=dx/dist*actor.userData.speed*dt;p.z+=dz/dist*actor.userData.speed*dt;actor.rotation.y=Math.atan2(-dx,-dz);moving=true;}
   actor.userData.physicsBody?.setNextKinematicTranslation({x:p.x,y:1.0,z:p.z});
-  const moving=dist>.8,phase=actor.userData.walkPhase+=dt*(moving?7:1.5);
+  const phase=actor.userData.walkPhase+=dt*(moving?7:1.5);
+  if(actor.userData.mixer){
+   const targetAction=actor.userData.actions?.[moving?'walk':'idle']||actor.userData.activeAction;
+   if(targetAction&&targetAction!==actor.userData.activeAction){actor.userData.activeAction?.crossFadeTo(targetAction,.22,false);targetAction.reset().play();actor.userData.activeAction=targetAction;}
+   actor.userData.mixer.update(dt);
+  }
   const limbs=actor.userData.limbs;
   if(actor.userData.referenceModel&&!actor.userData.mixer&&actor.userData.referenceRoot){actor.position.y=Math.sin(phase)*.025;actor.userData.referenceRoot.rotation.z=moving?Math.sin(phase)*.022:0;}
   if(!actor.userData.referenceModel){
@@ -1076,7 +1082,7 @@ function update(dt){
  if(player.climbing){playerBody.setNextKinematicTranslation({x:player.pos.x,y:player.pos.y+.92,z:player.pos.z});physicsWorld.timestep=Math.max(1/120,Math.min(dt,1/30));physicsWorld.step(physicsEvents);}
  playerAvatar.position.copy(player.pos);playerAvatar.rotation.y=player.yaw;
  const running=move.lengthSq()>0,phase=clock.elapsedTime*(keys.ShiftLeft||keys.ShiftRight?12:8);
- const limbs=playerAvatar.userData.limbs;if(playerAvatar.userData.mixer){playerAvatar.userData.mixer.timeScale=move.lengthSq()?(keys.ShiftLeft||keys.ShiftRight?1.15:1):.12;playerAvatar.userData.mixer.update(dt);}if(!playerAvatar.userData.referenceModel&&limbs){limbs.legs[0].rotation.x=player.climbing?-.25:(running?Math.sin(phase)*.58:0);limbs.legs[1].rotation.x=player.climbing ? .25 :(running?-Math.sin(phase)*.58:0);limbs.arms[0].rotation.x=player.punchTimer>0?-1.65:(player.climbing?-1.15:(running?-Math.sin(phase)*.42:0));limbs.arms[1].rotation.x=player.climbing?-1.15:(running?Math.sin(phase)*.42:0);}player.punchTimer=Math.max(0,player.punchTimer-dt);
+ const limbs=playerAvatar.userData.limbs;if(playerAvatar.userData.mixer){const targetAction=playerAvatar.userData.actions?.[move.lengthSq()?'walk':'idle']||playerAvatar.userData.activeAction;if(targetAction&&targetAction!==playerAvatar.userData.activeAction){playerAvatar.userData.activeAction?.crossFadeTo(targetAction,.18,false);targetAction.reset().play();playerAvatar.userData.activeAction=targetAction;}if(playerAvatar.userData.activeAction)playerAvatar.userData.activeAction.timeScale=keys.ShiftLeft||keys.ShiftRight?1.15:1;playerAvatar.userData.mixer.update(dt);}if(!playerAvatar.userData.referenceModel&&limbs){limbs.legs[0].rotation.x=player.climbing?-.25:(running?Math.sin(phase)*.58:0);limbs.legs[1].rotation.x=player.climbing ? .25 :(running?-Math.sin(phase)*.58:0);limbs.arms[0].rotation.x=player.punchTimer>0?-1.65:(player.climbing?-1.15:(running?-Math.sin(phase)*.42:0));limbs.arms[1].rotation.x=player.climbing?-1.15:(running?Math.sin(phase)*.42:0);}player.punchTimer=Math.max(0,player.punchTimer-dt);
  const camOffset=new THREE.Vector3(Math.sin(player.yaw)*6.4,player.climbing?2.7:3.0+player.pitch*1.8,Math.cos(player.yaw)*6.4);
  const camTarget=player.pos.clone().add(new THREE.Vector3(0,1.45,0)),camDesired=player.pos.clone().add(camOffset);
  const camDir=camDesired.clone().sub(camTarget),camLen=camDir.length();camDir.normalize();
