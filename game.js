@@ -17,7 +17,7 @@ scene.fog = new THREE.FogExp2(0xa8c0c8, 0.0038);
 const camera = new THREE.PerspectiveCamera(72, innerWidth/innerHeight, .1, 900);
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setSize(innerWidth,innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+renderer.setPixelRatio(adaptivePixelRatio);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -27,7 +27,8 @@ document.body.appendChild(renderer.domElement);
 
 const isMobile = matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 const quality = isMobile ? 'balanced' : 'high';
-$('quality').textContent = quality.toUpperCase();
+let adaptivePixelRatio=Math.min(devicePixelRatio,isMobile?1.25:1.75);
+$('quality').textContent = 'ADAPTIVE';
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
 function proceduralMaps(kind, size=512) {
@@ -747,7 +748,14 @@ function update(dt){
 }
 function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);
- frames++;const now=performance.now();if(now-last>1000){$('fps').textContent=Math.round(frames*1000/(now-last));frames=0;last=now}
+ frames++;const now=performance.now();if(now-last>1000){
+ const currentFps=Math.round(frames*1000/(now-last));$('fps').textContent=currentFps;
+ const cap=Math.min(devicePixelRatio,isMobile?1.25:1.75);
+ if(currentFps<34)adaptivePixelRatio=Math.max(.75,adaptivePixelRatio-.18);
+ else if(currentFps>54)adaptivePixelRatio=Math.min(cap,adaptivePixelRatio+.08);
+ if(Math.abs(renderer.getPixelRatio()-adaptivePixelRatio)>.03){renderer.setPixelRatio(adaptivePixelRatio);renderer.setSize(innerWidth,innerHeight,false);}
+ frames=0;last=now;
+}
  renderer.render(scene,camera);
 }
 animate();
