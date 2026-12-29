@@ -204,6 +204,7 @@ async function loadAsuncionFootprints(){
   const data=await response.json();if(!Array.isArray(data.features)||data.features.length<20)throw new Error('OSM district data is incomplete');
   for(const body of staticBuildingBodies)physicsWorld.removeRigidBody(body);
   for(const b of buildingGroups)b.visible=false;
+  buildingGroups.length=0;
   const palette=[0xc7aa88,0xd5c9b3,0xb87961,0xa6b4ad,0xd9d0bd,0x9b9b88,0xc3a48c];
   let count=0;
   const project=(coord)=>({x:(coord[0]+57.6359)*111320*Math.cos(-25.2867*Math.PI/180),z:-(coord[1]+25.2867)*111320});
@@ -222,8 +223,12 @@ async function loadAsuncionFootprints(){
     const xs=points.map(p=>p.x),zs=points.map(p=>p.z),minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs);
     const width=maxX-minX,depth=maxZ-minZ;
     if(width>.8&&depth>.8){
-     const body=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((minX+maxX)/2,height/2,(minZ+maxZ)/2));
+     const cx=(minX+maxX)/2,cz=(minZ+maxZ)/2;
+     const body=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx,height/2,cz));
      physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(width/2,height/2,depth/2),body);
+     const climbProxy=new THREE.Mesh(boxGeo,new THREE.MeshBasicMaterial());
+     climbProxy.position.set(cx,height/2,cz);climbProxy.scale.set(width,height,depth);climbProxy.visible=false;
+     world.add(climbProxy);buildingGroups.push(climbProxy);
     }
     count++;
    }
