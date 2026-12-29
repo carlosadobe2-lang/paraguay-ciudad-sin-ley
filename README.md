@@ -5,7 +5,7 @@ Juego 3D de mundo abierto directamente en el navegador (Three.js / WebGL).
 - Cámara de tercera persona y protagonista visible.
 - Ampliación del escenario con hitos estilizados inspirados en el Centro Histórico: Palacio de López, Panteón Nacional, Cabildo y Antigua Estación.
 - Corredor ribereño de la Costanera con superficie fluvial, paseo, luminarias, bancos y vegetación.
-- Materiales PBR procedurales, texturas de piel/tela de mayor resolución, iluminación cálida y niebla atmosférica.
+- Superficies PBR CC0 de asfalto, hormigón, revoque y ladrillo, con mapas de color, normales y rugosidad.
 - La reconstrucción es una interpretación a escala de videojuego, no una réplica topográfica milimétrica. Para precisión catastral se necesitan GIS, planos, mediciones y fotogrametría autorizada.
 
 ## Historia y NPCs
