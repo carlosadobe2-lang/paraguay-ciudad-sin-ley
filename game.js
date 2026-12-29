@@ -916,10 +916,13 @@ function attachHuman(actor,gltf,height){
  if(label){label.position.set(0,height+.3,0);actor.add(label);}
  const mixer=new THREE.AnimationMixer(model),actions={};
  for(const name of ['idle','walk','run','talk']){
-  const clip=gltf.animations.find(c=>c.name.toLowerCase().startsWith(name));
+  const clip=gltf.animations.find(c=>c.name.toLowerCase().replace(/[^a-z]/g,'').includes(name));
   if(clip)actions[name]=mixer.clipAction(clip);
  }
- Object.assign(actor.userData,{human:true,height,mixer,actions,active:null,holder,model});
+ const restBones=[];
+ model.traverse(o=>{if(o.isBone)restBones.push({bone:o,quaternion:o.quaternion.clone()});});
+ Object.assign(actor.userData,{human:true,height,mixer,actions,active:null,holder,model,restBones});
+ if(!actions.idle)console.warn('Rig sin clip idle; se activa animación procedural:',actor.userData.name,gltf.animations.map(c=>c.name));
  playAction(actor,'idle');
  mixer.update(Math.random()*2);
 }
@@ -943,6 +946,30 @@ function aimBone(bone,child,dir,weight=1){
 function armBones(actor,side){
  const u=actor.userData;u.arms||={};
  return u.arms[side]||=[findBone(u.model,side+' UpperArm'),findBone(u.model,side+' Forearm'),findBone(u.model,side+' Hand')];
+}
+// Fallback for GLBs whose animation tracks were not exported or renamed by Blender.
+// Restores the bind pose before posing, so the rotations never accumulate.
+function proceduralHumanPose(actor,mode='idle',phase=0){
+ const u=actor.userData;if(!u.human||u.active)return;
+ for(const item of u.restBones||[])item.bone.quaternion.copy(item.quaternion);
+ u.model.updateMatrixWorld(true);
+ const forward=new THREE.Vector3(0,0,-1).applyQuaternion(actor.quaternion);
+ const down=new THREE.Vector3(0,-1,0),up=new THREE.Vector3(0,1,0);
+ for(const side of ['L','R']){
+  const sign=side==='L'?-1:1;
+  const [upper,fore,hand]=armBones(actor,side);
+  const swing=mode==='walk'||mode==='run'?Math.sin(phase+(side==='L'?0:Math.PI))*(mode==='run'?.34:.22):0;
+  const armDir=down.clone().addScaledVector(forward,.18+swing).add(new THREE.Vector3(sign*.08,0,0));
+  aimBone(upper,fore,armDir);
+  aimBone(fore,hand,down.clone().addScaledVector(forward,.32).normalize());
+  const thigh=findBone(u.model,side+' Thigh')||findBone(u.model,side+' UpperLeg');
+  const calf=findBone(u.model,side+' Calf')||findBone(u.model,side+' LowerLeg');
+  const foot=findBone(u.model,side+' Foot');
+  const legSwing=mode==='walk'||mode==='run'?Math.sin(phase+(side==='L'?0:Math.PI))*(mode==='run'?.48:.3):0;
+  aimBone(thigh,calf,down.clone().addScaledVector(forward,legSwing));
+  aimBone(calf,foot,down.clone().addScaledVector(forward,Math.max(0,legSwing)*.55).addScaledVector(up,Math.max(0,legSwing)*.12));
+ }
+ u.model.updateMatrixWorld(true);
 }
 // Chipa basket carried on the head, as in the reference picture.
 function chipaBasket(){
@@ -1024,6 +1051,7 @@ function updateNPCs(dt){
     u.animAccumulator=(u.animAccumulator||0)+dt;
     const interval=playerDistanceSq<225?0:playerDistanceSq<900?1/24:1/12;
     if(u.animAccumulator>=interval){u.mixer.update(u.animAccumulator);u.animAccumulator=0;}
+    if(!u.active)proceduralHumanPose(actor,moving?'walk':(near?'talk':'idle'),phase);
     if(u.basket&&playerDistanceSq<400)holdBasket(actor);
    }
   }else if(u.limbs&&visibleRange){
@@ -1315,6 +1343,7 @@ function update(dt){
  if(playerAvatar.userData.human){
   playAction(playerAvatar,running?(fast?'run':'walk'):'idle',running?(fast?5.2/3.8:2.1/1.35):1);
   playerAvatar.userData.mixer.update(dt);
+  if(!playerAvatar.userData.active)proceduralHumanPose(playerAvatar,running?(fast?'run':'walk'):'idle',clock.elapsedTime*(fast?12:8));
   const forward=new THREE.Vector3(0,0,-1).applyQuaternion(playerAvatar.quaternion);
   if(player.punchTimer>0){
    const [upper,fore,hand]=armBones(playerAvatar,'R'),reach=Math.sin((1-player.punchTimer/.4)*Math.PI);
