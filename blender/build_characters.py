@@ -197,6 +197,11 @@ for name, folder in AVATARS.items():
         action = rig.animation_data.action if rig and rig.animation_data else None
         if action is None:
             raise RuntimeError('Animation import produced no action: ' + clip + ' (' + path.format(g=gender) + ')')
+        # FBX actions can contain slots for the armature plus helper objects.
+        # Keep the exact slot Blender assigned to the imported armature, not an arbitrary helper slot.
+        source_slot = getattr(rig.animation_data, 'action_slot', None)
+        if getattr(action, 'slots', None) and source_slot is None:
+            raise RuntimeError('Imported action has slots but no active armature slot: ' + clip)
         source_bones = action_bone_names(action)
         target_bones = {bone.name for bone in armature.data.bones}
         shared_bones = source_bones & target_bones
@@ -236,14 +241,14 @@ for name, folder in AVATARS.items():
         track = armature.animation_data.nla_tracks.new()
         track.name = clip
         strip = track.strips.new(clip, int(action.frame_range[0]), action)
-        if getattr(action, 'slots', None):
-            strip.action_slot = action.slots[0]
+        if source_slot is not None:
+            strip.action_slot = source_slot
         track.mute = False
     if len(armature.animation_data.nla_tracks) != len(CLIPS):
         raise RuntimeError('Expected four animation tracks for ' + name)
     target = os.path.join(out, name + '.glb')
     bpy.ops.export_scene.gltf(filepath=target, export_format='GLB', export_animations=True,
-                              export_animation_mode='NLA_TRACKS', export_image_format='AUTO')
+                              export_animation_mode='ACTIONS', export_image_format='AUTO')
     if not os.path.isfile(target) or os.path.getsize(target) < 100000:
         raise RuntimeError('GLB export missing or unexpectedly small: ' + target)
     print('CHARACTER_OK', name, os.path.getsize(target), 'tracks', len(armature.animation_data.nla_tracks))
