@@ -1224,8 +1224,8 @@ async function loadPeople(){
  let males=cc0Male?[cc0Male]:[],females=cc0Female?[cc0Female]:[];
  if(!males.length||!females.length){
   const [legacyMales,legacyFemales]=await Promise.all([
-   males.length?Promise.resolve([]):Promise.all([1,2,3,4,5].map(i=>loadGLB('male'+i))),
-   females.length?Promise.resolve([]):Promise.all([1,2,3,4,5].map(i=>loadGLB('female'+i)))
+   males.length?Promise.resolve([]):Promise.all([1].map(i=>loadGLB('male'+i))),
+   females.length?Promise.resolve([]):Promise.all([1].map(i=>loadGLB('female'+i)))
   ]);
   males.push(...legacyMales.filter(Boolean));females.push(...legacyFemales.filter(Boolean));
  }
