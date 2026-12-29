@@ -262,6 +262,8 @@ for(let i=-4;i<=4;i++){
  const z=i*44+11;
  for(let x=-190;x<=190;x+=38){
   cylinder(world,x,5.3,z,.16,.22,10.6,poleMat,7);
+  const poleBody=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,5.3,z));
+  physicsWorld.createCollider(RAPIER.ColliderDesc.cylinder(5.25,.18).setFriction(.7),poleBody);
   cube(world,x,10.3,z,.95,.16,.18,mats.rust);
   cube(world,x,11.1,z,.42,.9,.4,mats.dark);
  }
