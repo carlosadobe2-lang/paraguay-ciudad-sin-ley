@@ -65,6 +65,15 @@ for g in m f; do
           "/Assets/Animations/all_animations_max_motextr_static/${g}_gestic_talk_neutral_01.max.fbx"
           "/Assets/Animations/all_animations_max_motextr_xy/${g}_walk_neutral.max.fbx"
           "/Assets/Animations/all_animations_max_motextr_xy/${g}_run_neutral.max.fbx")
+  for clip in walk_fast_01 run_fast_01 walk_start walk_stop run_start run_stop crouch_in crouch_out; do
+    paths+=("/Assets/Animations/all_animations_max_motextr_xy/${g}_${clip}.max.fbx")
+  done
+  for clip in idle_breathe_01 crouch_idle; do
+    paths+=("/Assets/Animations/all_animations_max_motextr_static/${g}_${clip}.max.fbx")
+  done
+  for clip in turn_left_90 turn_right_90; do
+    paths+=("/Assets/Animations/all_animations_max_motextr_xyz/${g}_${clip}.max.fbx")
+  done
 done
 git -C "$rb" sparse-checkout set --no-cone "${paths[@]}"
 git -C "$rb" checkout -q 0943055db6ec570bcef9f2c8b41c9e5467c808f9
