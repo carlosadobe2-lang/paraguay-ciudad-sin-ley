@@ -18,7 +18,7 @@ const streetAssetLoader = new GLTFLoader();
 const isMobile = matchMedia('(max-width: 760px)').matches || matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 const quality = isMobile ? 'balanced' : 'high';
 const highTier=!isMobile&&(navigator.hardwareConcurrency||4)>=8&&(navigator.deviceMemory||8)>=8;
-let adaptivePixelRatio=Math.min(devicePixelRatio,isMobile?.85:1.25);
+let adaptivePixelRatio=Math.min(devicePixelRatio,isMobile?.75:1.0);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xa8c0c8);
@@ -28,8 +28,8 @@ const cameraRaycaster=new THREE.Raycaster();
 const renderer = new THREE.WebGLRenderer({antialias:!isMobile, powerPreference:'high-performance',stencil:false});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(adaptivePixelRatio);
-renderer.shadowMap.enabled = !isMobile;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = highTier;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
@@ -113,19 +113,19 @@ applyPBRSet(mats.concrete,'./assets/textures/concrete/Concrete046_1K-JPG',1,1);
 
 scene.add(new THREE.HemisphereLight(0xdceeff,0x63503b,1.75));
 const sun=new THREE.DirectionalLight(0xffd6a0,3.2);
-sun.position.set(-40,45,25);sun.castShadow=!isMobile;scene.add(sun.target);
-sun.shadow.mapSize.set(2048,2048);
+sun.position.set(-40,45,25);sun.castShadow=highTier;scene.add(sun.target);
+sun.shadow.mapSize.set(highTier?1024:512,highTier?1024:512);
 sun.shadow.camera.left=-38;sun.shadow.camera.right=38;sun.shadow.camera.top=38;sun.shadow.camera.bottom=-38;
 sun.shadow.bias=-.00025;sun.shadow.normalBias=.025;scene.add(sun);
 const fill=new THREE.DirectionalLight(0x9abbd2,.55);fill.position.set(80,35,-80);scene.add(fill);
 
 const world=new THREE.Group();scene.add(world);
 const boxGeo=new THREE.BoxGeometry(1,1,1);
-function cube(parent,x,y,z,w,h,d,material,cast=true,receive=true){
+function cube(parent,x,y,z,w,h,d,material,cast=highTier,receive=true){
  const o=new THREE.Mesh(boxGeo,material);o.position.set(x,y,z);o.scale.set(w,h,d);o.castShadow=cast;o.receiveShadow=receive;parent.add(o);return o;
 }
 function cylinder(parent,x,y,z,r1,r2,h,material,segments=8){
- const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),material);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o;
+ const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),material);o.position.set(x,y,z);o.castShadow=highTier;parent.add(o);return o;
 }
 const SIDEWALK=.15;
 // Box whose UVs are measured in metres, so textures never stretch with the size of the object.
@@ -215,7 +215,7 @@ const rand=()=>{seedState=(seedState*1664525+1013904223)>>>0;return seedState/42
 function makeBuilding(x,z,w,d,h,front,seed,signIndex){
  const group=new THREE.Group();group.position.set(x,0,z);group.rotation.y=front<0?Math.PI:0;world.add(group);
  group.userData.dimensions={w,h,d};buildingGroups.push(group);
- const wall=new THREE.Mesh(uvBox(w,h,d),facadeMats[seed%facadeMats.length]);wall.position.y=h/2;wall.castShadow=!isMobile;wall.receiveShadow=true;group.add(wall);
+ const wall=new THREE.Mesh(uvBox(w,h,d),facadeMats[seed%facadeMats.length]);wall.position.y=h/2;wall.castShadow=highTier;wall.receiveShadow=true;group.add(wall);
  const f=d/2,style=seed%3;
  cube(group,0,h+.12,0,w+.24,.24,d+.24,mats.roof);
  cube(group,0,h-.18,f+.1,w,.22,.2,mats.white);
@@ -335,7 +335,7 @@ TREE_TYPES.forEach(async([slug,height],type)=>{
  for(const [geometry,material] of parts){
   const mesh=new THREE.InstancedMesh(geometry,material,spots.length);
   spots.forEach(([x,z],i)=>{dummy.position.set(x,SIDEWALK,z);dummy.rotation.y=(i*2.4)%6.28;dummy.scale.setScalar(.88+(i%4)*.08);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
-  mesh.castShadow=!isMobile;world.add(mesh);
+  mesh.castShadow=highTier;world.add(mesh);
  }
 });
 
@@ -359,7 +359,7 @@ polePositions.forEach(([x,z],i)=>{
  const body=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,5.3,z));
  physicsWorld.createCollider(RAPIER.ColliderDesc.cylinder(5.25,.18).setFriction(.7),body);
 });
-poleInstances.castShadow=!isMobile;crossInstances.castShadow=!isMobile;transformerInstances.castShadow=!isMobile;
+poleInstances.castShadow=highTier;crossInstances.castShadow=highTier;transformerInstances.castShadow=highTier;
 world.add(poleInstances,crossInstances,transformerInstances);
 for(let z=-165;z<=165;z+=44){
  const pts=[];for(let x=-190;x<=190;x+=10)pts.push(new THREE.Vector3(x,10.6-Math.sin((x+190)/380*Math.PI)*1.3,z));
@@ -403,7 +403,7 @@ const tailMat=new THREE.MeshStandardMaterial({color:0xa81812,emissive:0x3a0503,r
 function makeWheel(parent,x,z,r){
  const steer=new THREE.Group();steer.position.set(x,r,z);parent.add(steer);
  const spin=new THREE.Group();steer.add(spin);
- const tire=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.23,24),tireMat);tire.rotation.x=Math.PI/2;tire.castShadow=!isMobile;spin.add(tire);
+ const tire=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.23,24),tireMat);tire.rotation.x=Math.PI/2;tire.castShadow=highTier;spin.add(tire);
  const rim=new THREE.Mesh(new THREE.CylinderGeometry(r*.6,r*.6,.245,18),hubMat);rim.rotation.x=Math.PI/2;spin.add(rim);
  for(let a=0;a<5;a++){const spoke=new THREE.Mesh(boxGeo,tireMat);spoke.scale.set(r*.95,.05,.255);spoke.rotation.z=a*Math.PI/5;spin.add(spoke);}
  return {steer,spin,r,front:x>0};
@@ -412,7 +412,7 @@ function prism(parent,points,width,material,bevel=.06){
  const shape=new THREE.Shape();points.forEach(([x,y],i)=>i?shape.lineTo(x,y):shape.moveTo(x,y));
  const g=new THREE.ExtrudeGeometry(shape,{depth:width-bevel*2,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelSegments:2});
  g.translate(0,0,-(width-bevel*2)/2);
- const m=new THREE.Mesh(g,material);m.castShadow=!isMobile;parent.add(m);return m;
+ const m=new THREE.Mesh(g,material);m.castShadow=highTier;parent.add(m);return m;
 }
 const CAR_STYLES={
  sedan:{len:4.45,roof:[[-1.35,.93],[-.75,1.42],[.45,1.42],[1.1,.93]]},
@@ -469,7 +469,7 @@ function dressVehicle(v,slug,line){
   holder.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(holder);
   const c=box.getCenter(new THREE.Vector3());holder.position.set(-c.x,-box.min.y,-c.z);
   holder.updateMatrixWorld(true);
-  model.traverse(o=>{if(o.isMesh){o.castShadow=!isMobile;o.receiveShadow=true;}});
+  model.traverse(o=>{if(o.isMesh){o.castShadow=highTier;o.receiveShadow=true;}});
   // Keep the procedural wheel assemblies as a fallback for static GLBs without separate wheel nodes.
   const fallbackWheels=v.wheels.map(w=>w.steer);
   const found=[];
@@ -877,7 +877,7 @@ function attachHuman(actor,gltf,height){
  const label=actor.children.find(o=>o.isSprite)||null;
  actor.clear();actor.scale.setScalar(1);
  const model=cloneSkinned(gltf.scene),holder=new THREE.Group();holder.add(model);
- model.traverse(o=>{if(o.isMesh){o.castShadow=!isMobile;o.frustumCulled=false;}});
+ model.traverse(o=>{if(o.isMesh){o.castShadow=highTier;o.frustumCulled=false;}});
  let box=skinnedBounds(holder);
  holder.scale.setScalar(height/Math.max(box.max.y-box.min.y,.001));
  // Turn the model so its toes point to -Z, the game's forward direction.
@@ -1326,4 +1326,4 @@ function animate(){
  renderer.render(scene,camera);
 }
 animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.0:1.5))});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(adaptivePixelRatio)});
