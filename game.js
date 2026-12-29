@@ -1036,9 +1036,11 @@ function playAction(actor,name,speed=1){
  if(actor.userData.animationBroken)return;
  const next=actor.userData.actions?.[name]||actor.userData.actions?.idle;
  if(!next)return;
- next.timeScale=speed;
- if(next===actor.userData.active)return;
- next.reset().fadeIn(.2).play();actor.userData.active?.fadeOut(.2);actor.userData.active=next;
+ const active=actor.userData.active;
+ if(next===active){next.timeScale=THREE.MathUtils.damp(next.timeScale,speed,5,1/60);return;}
+ next.reset().setEffectiveTimeScale(speed).play();
+ if(active)next.crossFadeFrom(active,.28,true);else next.fadeIn(.28);
+ actor.userData.active=next;
 }
 // Rotate a bone so the segment bone->child points along a world direction (independent of rig axes).
 const _a=new THREE.Vector3(),_b=new THREE.Vector3(),_q=new THREE.Quaternion(),_w=new THREE.Quaternion(),_p=new THREE.Quaternion();
@@ -1168,9 +1170,8 @@ function updateNPCs(dt){
   if(u.human){
    if(visibleRange){
     playAction(actor,moving?'walk':(near?'talk':'idle'),moving?u.speed/1.35:1);
-    u.animAccumulator=(u.animAccumulator||0)+dt;
-    const interval=playerDistanceSq<225?0:playerDistanceSq<900?1/24:1/12;
-    if(u.animAccumulator>=interval){u.mixer.update(u.animAccumulator);u.animAccumulator=0;}
+    // Update visible rigs every rendered frame; 12–24 Hz stepping creates visibly robotic motion.
+    u.mixer.update(dt);
     if(!u.active)proceduralHumanPose(actor,moving?'walk':(near?'talk':'idle'),phase);
     if(u.basket&&playerDistanceSq<400)holdBasket(actor);
    }
