@@ -6,10 +6,13 @@ import numpy as np
 src, out = sys.argv[sys.argv.index('--') + 1:][:2]
 os.makedirs(out, exist_ok=True)
 
-AVATARS = {f'male{i}': f'Adults/Male_Adult_{i:02d}' for i in range(1, 6)}
-AVATARS.update({f'female{i}': f'Adults/Female_Adult_{i:02d}' for i in range(1, 6)})
-AVATARS['police'] = 'Professions/Police_Male_01'
-AVATARS['female1'] = 'Adults/Female_Adult_15'  # vendor: blouse and black skirt
+# Keep only one fallback rig per gender plus police. High-detail CC0 models are
+# the primary crowd; building ten duplicate Rocketbox variants made CI needlessly slow.
+AVATARS = {
+    'male1': 'Adults/Male_Adult_01',
+    'female1': 'Adults/Female_Adult_15',  # vendor: blouse and black skirt
+    'police': 'Professions/Police_Male_01',
+}
 PLAYER = 'male1'  # repainted: red / cream / navy hoodie and black shorts
 CLIPS = {
     'idle': 'all_animations_max_motextr_static/{g}_idle_neutral_01',
@@ -197,6 +200,11 @@ for name, folder in AVATARS.items():
         action = rig.animation_data.action if rig and rig.animation_data else None
         if action is None:
             raise RuntimeError('Animation import produced no action: ' + clip + ' (' + path.format(g=gender) + ')')
+        # FBX actions can contain slots for the armature plus helper objects.
+        # Keep the exact slot Blender assigned to the imported armature, not an arbitrary helper slot.
+        source_slot = getattr(rig.animation_data, 'action_slot', None)
+        if getattr(action, 'slots', None) and source_slot is None:
+            raise RuntimeError('Imported action has slots but no active armature slot: ' + clip)
         source_bones = action_bone_names(action)
         target_bones = {bone.name for bone in armature.data.bones}
         shared_bones = source_bones & target_bones
@@ -204,6 +212,29 @@ for name, folder in AVATARS.items():
             raise RuntimeError('Animation rig does not match avatar for ' + clip + ': ' + str(len(shared_bones)) + ' shared bones')
         if not any(len(curves) for curves in curve_sets(action)):
             raise RuntimeError('Animation has no F-curves: ' + clip)
+        if name == 'male1':
+            bone = rig.pose.bones.get('Bip01 L Thigh')
+            first, last = (int(v) for v in action.frame_range)
+            poses = []
+            for frame in (first, (first + last) // 2):
+                bpy.context.scene.frame_set(frame)
+                poses.append([round(v, 3) for v in bone.matrix_basis.to_quaternion()] if bone else None)
+            slots = []
+            for slot in getattr(action, 'slots', []):
+                count = rotations = 0
+                try:
+                    for layer in action.layers:
+                        for action_strip in layer.strips:
+                            bag = action_strip.channelbag(slot)
+                            if bag:
+                                for fc in bag.fcurves:
+                                    if fc.data_path.startswith('pose.bones['):
+                                        count += 1
+                                        rotations += int(fc.data_path.endswith(('rotation_quaternion', 'rotation_euler', 'rotation_axis_angle')))
+                except Exception as exc:
+                    print('SLOT_INSPECT_WARNING', clip, slot.identifier, repr(exc))
+                slots.append((slot.identifier, slot.target_id_type, count, rotations))
+            print('SOURCE', clip, 'frames', first, last, 'thigh', poses, 'slots', slots, 'mode', bone.rotation_mode if bone else None)
         for obj in imported:
             bpy.data.objects.remove(obj, do_unlink=True)
         for extra in set(bpy.data.actions) - before - {action}:
@@ -213,14 +244,14 @@ for name, folder in AVATARS.items():
         track = armature.animation_data.nla_tracks.new()
         track.name = clip
         strip = track.strips.new(clip, int(action.frame_range[0]), action)
-        if getattr(action, 'slots', None):
-            strip.action_slot = action.slots[0]
+        if source_slot is not None:
+            strip.action_slot = source_slot
         track.mute = False
     if len(armature.animation_data.nla_tracks) != len(CLIPS):
         raise RuntimeError('Expected four animation tracks for ' + name)
     target = os.path.join(out, name + '.glb')
     bpy.ops.export_scene.gltf(filepath=target, export_format='GLB', export_animations=True,
-                              export_animation_mode='NLA_TRACKS', export_image_format='AUTO')
+                              export_animation_mode='ACTIONS', export_image_format='AUTO')
     if not os.path.isfile(target) or os.path.getsize(target) < 100000:
         raise RuntimeError('GLB export missing or unexpectedly small: ' + target)
     print('CHARACTER_OK', name, os.path.getsize(target), 'tracks', len(armature.animation_data.nla_tracks))

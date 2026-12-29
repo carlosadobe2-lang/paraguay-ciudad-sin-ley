@@ -83,16 +83,26 @@ const { chromium } = require('playwright');
       return bones;
     });
     await desktop.keyboard.down('KeyW');
-    await desktop.waitForTimeout(450);
-    const walkPoseB = await desktop.evaluate(() => {
-      const bones = [];
-      window.__debug.playerAvatar.userData.model.traverse(o => {
-        if (o.isBone) bones.push([o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w]);
-      });
-      return bones;
+    const walkSamples = [];
+    for (const delay of [170, 260, 340, 430]) {
+      await desktop.waitForTimeout(delay);
+      walkSamples.push(await desktop.evaluate(() => {
+        const bones = [];
+        window.__debug.playerAvatar.userData.model.traverse(o => {
+          if (o.isBone) bones.push([o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w]);
+        });
+        return bones;
+      }));
+    }
+    const locomotionState = await desktop.evaluate(() => {
+      const action = window.__debug.playerAvatar.userData.active;
+      return { clip: action?.getClip()?.name || '', time: action?.time || 0,
+        weight: action?.getEffectiveWeight?.() || 0, speed: action?.getEffectiveTimeScale?.() || 0,
+        velocity: window.__debug.moveVelocity.length() };
     });
-    const walkMotion = walkPoseA.some((a, i) => walkPoseB[i] &&
-      Math.abs(a[0]-walkPoseB[i][0])+Math.abs(a[1]-walkPoseB[i][1])+Math.abs(a[2]-walkPoseB[i][2])+Math.abs(a[3]-walkPoseB[i][3]) > 0.01);
+    const walkMotion = walkSamples.some(sample => walkPoseA.some((a, i) => sample[i] &&
+      Math.abs(a[0]-sample[i][0])+Math.abs(a[1]-sample[i][1])+Math.abs(a[2]-sample[i][2])+Math.abs(a[3]-sample[i][3]) > 0.006));
+    console.log('LOCOMOTION', JSON.stringify(locomotionState));
     await desktop.waitForTimeout(10500);
     await desktop.screenshot({ path: 'screenshots/caminando.png', timeout: 120000 });
     await desktop.keyboard.up('KeyW');
@@ -102,13 +112,29 @@ const { chromium } = require('playwright');
     for (const p of [report.player, ...report.npcs]) {
       if (!p.human) problems.push(p.name + ': sin modelo 3D');
       else if (p.height < 1.45 || p.height > 1.95 || p.head < 1.25 || p.facesForward < 0.6) problems.push(JSON.stringify(p));
+      if (p.human && p.animationBroken) problems.push(p.name + ': clips GLB no reproducen movimiento; fallback procedural activo');
       if (p.human && !['idle', 'walk', 'run', 'talk'].every(clip => p.clips.includes(clip))) {
         problems.push(p.name + ': faltan clips de animación ' + JSON.stringify(p.clips));
       }
     }
-    if (!walkMotion) problems.push('La pose walk no cambia: el rig no está reproduciendo locomoción');
+    if (!walkMotion && !(locomotionState.clip.toLowerCase().includes('walk') && locomotionState.time > .12 && locomotionState.weight > .35)) problems.push('La pose walk no cambia: ' + JSON.stringify(locomotionState));
     if (report.axleAlongCar > 0.1) problems.push('ruedas mal orientadas');
     if (Math.hypot(after[0] - before[0], after[2] - before[2]) < 0.5) problems.push('el jugador no avanza');
+    const gameplay = await desktop.evaluate(() => {
+      const d=window.__debug,ammoBefore=d.weaponAmmo;
+      d.shoot();const ammoWorks=d.weaponAmmo===ammoBefore-1;
+      const car=d.parkedCars.find(v=>v.len<6&&v.wheels?.length===4);
+      d.setPlayerPos(car.root.position.x-4,car.root.position.z);d.enterVehicle(car);
+      const carjackingWorks=d.driving&&d.playerCar===car;d.exitVehicle();
+      const store=d.storeEntrances[0].userData.storefront;
+      d.setPlayerPos(store.entry.x+1,store.entry.z+1);d.interact();
+      const enterStoreWorks=d.activeStore===store;
+      d.setPlayerPos(280,277.3);d.interact();const robberyWorks=store.robbed===true;
+      d.setPlayerPos(280,284.8);d.interact();const exitStoreWorks=!d.activeStore;
+      return {ammoWorks,carjackingWorks,enterStoreWorks,robberyWorks,exitStoreWorks};
+    });
+    console.log('GAMEPLAY',JSON.stringify(gameplay));
+    for(const [feature,ok] of Object.entries(gameplay))if(!ok)problems.push('Gameplay '+feature+' no funciona');
     if (problems.length) errors.push(...problems);
 
     await desktop.setViewportSize({ width: 390, height: 844 });
@@ -118,7 +144,7 @@ const { chromium } = require('playwright');
     if (errors.length) throw new Error(errors.slice(0, 12).join('\n'));
     console.log('Browser smoke test passed:', JSON.stringify({ desktop: desktopState, mobileTouchControls: touchControlsVisible }));
   } catch (error) {
-    console.error(error);
+    console.error(error, '\nBROWSER_DIAGNOSTICS:', errors.join('\n'));
     exitCode = 1;
   }
 

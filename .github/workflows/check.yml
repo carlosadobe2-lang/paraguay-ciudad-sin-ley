@@ -7,6 +7,11 @@ on:
 permissions:
   contents: read
 
+# Keep only the newest PR validation running; each build downloads large 3D assets.
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
