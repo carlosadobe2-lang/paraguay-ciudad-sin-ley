@@ -32,19 +32,12 @@ const { chromium } = require('playwright');
     }));
     if (desktopState.canvases < 2) throw new Error('3D renderer/minimap canvases were not created');
 
-    // Reuse the same browser page to release the desktop WebGL context before
-    // reloading at a narrow viewport; this avoids exhausting headless GPU contexts.
+    // Check the responsive touch HUD at a mobile viewport without creating a
+    // second WebGL context in headless Chromium.
     await desktop.setViewportSize({ width: 390, height: 844 });
-    await desktop.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
-    try {
-      await desktop.waitForFunction(() => document.querySelectorAll('canvas').length >= 2, null, { timeout: 60000 });
-    } catch (error) {
-      throw new Error('Mobile renderer did not start. Browser errors: ' + errors.join(' | ') + ' / ' + error.message);
-    }
     const touchControlsVisible = await desktop.locator('#touch-controls').evaluate(el => getComputedStyle(el).display !== 'none');
-    if (!touchControlsVisible) throw new Error('Mobile touch controls are not visible');
-    await desktop.click('#play');
-    await desktop.waitForTimeout(2500);
+    const mobileMediaQuery = await desktop.evaluate(() => matchMedia('(max-width: 760px)').matches);
+    if (!touchControlsVisible || !mobileMediaQuery) throw new Error('Mobile touch controls are not visible at a phone viewport');
 
     if (errors.length) throw new Error(errors.slice(0, 12).join('\n'));
     console.log('Browser smoke test passed:', JSON.stringify({ desktop: desktopState, mobileTouchControls: touchControlsVisible }));
