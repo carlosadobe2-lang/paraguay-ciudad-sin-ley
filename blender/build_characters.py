@@ -24,6 +24,13 @@ CLIPS = {
     'run': 'all_animations_max_motextr_xy/{g}_run_neutral',
     'talk': 'all_animations_max_motextr_static/{g}_gestic_talk_neutral_01',
 }
+# Extra idle and fast locomotion clips give every pedestrian more natural variation.
+CROWD_CLIPS = {
+    'idle_breathe': 'all_animations_max_motextr_static/{g}_idle_breathe_01',
+    'idle_look_around': 'all_animations_max_motextr_static/{g}_idle_look_around_01',
+    'walk_fast': 'all_animations_max_motextr_xy/{g}_walk_fast_01',
+    'run_fast': 'all_animations_max_motextr_xy/{g}_run_fast_01',
+}
 # Extra full-body transitions are baked onto the protagonist's exact Rocketbox rig.
 PLAYER_CLIPS = {
     'idle_breathe': 'all_animations_max_motextr_static/{g}_idle_breathe_01',
@@ -213,6 +220,7 @@ for name, folder in AVATARS.items():
     armature.animation_data_create()
     gender = 'f' if name.startswith('female') else 'm'
     clip_set = dict(CLIPS)
+    clip_set.update(CROWD_CLIPS)
     if name == PLAYER:
         clip_set.update(PLAYER_CLIPS)
     for clip, path in clip_set.items():
