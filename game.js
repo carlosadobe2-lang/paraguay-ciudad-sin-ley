@@ -11,6 +11,7 @@ const physicsEvents = new RAPIER.EventQueue(true);
    No third-party texture files are redistributed by this build. */
 
 const $ = id => document.getElementById(id);
+const streetAssetLoader = new GLTFLoader();
 const isMobile = matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 const quality = isMobile ? 'balanced' : 'high';
 let adaptivePixelRatio=Math.min(devicePixelRatio,isMobile?1.25:1.75);
@@ -356,7 +357,6 @@ const playerCar=createDriveableCar(5.2,52);
 
 // Real CC0 vehicle model: replaces the temporary box-built car when available.
 // The Rapier body remains the authoritative collision/handling shape.
-const streetAssetLoader = new GLTFLoader();
 streetAssetLoader.load('https://mint.gg/free-3d-models/download/realistic-modern-car.glb', gltf => {
  const visual = gltf.scene;
  visual.traverse(o => {
