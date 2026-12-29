@@ -3,6 +3,7 @@
 import json
 import math
 import urllib.request
+import urllib.parse
 from pathlib import Path
 
 CENTER_LON, CENTER_LAT = -57.6359, -25.2867
