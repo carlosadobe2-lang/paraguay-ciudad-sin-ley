@@ -88,6 +88,28 @@ jobs:
           find assets/textures -type f -maxdepth 3 -print
       - name: Build real Asuncion building footprints from OpenStreetMap
         run: python3 tools/build_asuncion_osm.py
+      - name: Validate OSM architecture scale and geometry
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data=json.loads(Path('data/asuncion-center.geojson').read_text())
+          features=data.get('features', [])
+          assert len(features) >= 20, f'Only {len(features)} OSM buildings'
+          coords=[]
+          def walk(value):
+              if isinstance(value, list):
+                  if len(value)>=2 and all(isinstance(v,(int,float)) for v in value[:2]):
+                      coords.append(value[:2])
+                  else:
+                      for child in value: walk(child)
+          for feature in features: walk(feature.get('geometry',{}).get('coordinates',[]))
+          assert coords, 'OSM file has no coordinates'
+          lon=[p[0] for p in coords]; lat=[p[1] for p in coords]
+          assert max(lon)-min(lon) < 0.007, 'OSM longitude bounds exceed playable district'
+          assert max(lat)-min(lat) < 0.006, 'OSM latitude bounds exceed playable district'
+          print(f'Validated {len(features)} real building footprints; bounds {max(lon)-min(lon):.5f}° x {max(lat)-min(lat):.5f}°')
+          PY
       - name: Validate JavaScript syntax
         run: node --input-type=module --check < game.js
       - name: Upload site
