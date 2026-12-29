@@ -1263,6 +1263,16 @@ function updatePlayerWeaponPose(dt){
  const u=playerAvatar.userData,forward=new THREE.Vector3(0,0,-1).applyQuaternion(playerAvatar.quaternion);
  const right=new THREE.Vector3(1,0,0).applyQuaternion(playerAvatar.quaternion);
  const down=new THREE.Vector3(0,-1,0),up=new THREE.Vector3(0,1,0);
+ if(player.crouching){
+  for(const side of ['L','R']){
+   const prefix=side==='L'?'Left':'Right';
+   const thigh=findBone(u.model,prefix+'UpLeg')||findBone(u.model,prefix+'Thigh');
+   const calf=findBone(u.model,prefix+'Leg')||findBone(u.model,prefix+'Calf');
+   const foot=findBone(u.model,prefix+'Foot');
+   if(thigh&&calf)aimBone(thigh,calf,down.clone().addScaledVector(forward,.28).normalize(),.72);
+   if(calf&&foot)aimBone(calf,foot,down.clone().addScaledVector(forward,.42).normalize(),.78);
+  }
+ }
  if(player.aiming){
   for(const side of ['L','R']){
    const [upper,fore,hand]=playerArmChain(side);if(!upper||!fore||!hand)continue;
@@ -1303,7 +1313,30 @@ const weaponDefs={pistol:{label:'PISTOLA',capacity:12,damage:42,cooldown:.28,ran
 let equippedWeapon='pistol',weaponCooldown=0,weaponRoot=null,muzzleFlash=null,muzzleFlashTimer=0;
 const bulletTracers=[];
 function updateWeaponHUD(){const w=weaponDefs[equippedWeapon],hud=$('weapon-hud');if(!hud)return;hud.style.display='block';$('weapon-name').textContent=w.label;$('weapon-ammo').textContent=w.mag+' / '+w.reserve;}
-function equipWeapon(name){if(!weaponDefs[name])return;equippedWeapon=name;if(weaponRoot){weaponRoot.clear();const metal=new THREE.MeshStandardMaterial({color:0x202629,metalness:.72,roughness:.34}),grip=new THREE.MeshStandardMaterial({color:0x17191a,roughness:.88}),sight=new THREE.MeshStandardMaterial({color:0x4b5657,metalness:.6,roughness:.4});const size=name==='shotgun'?[.15,.16,.9]:name==='rifle'?[.13,.14,.95]:name==='smg'?[.13,.14,.68]:[.12,.14,.52];cube(weaponRoot,0,0,-size[2]*.35,size[0],size[1],size[2],metal,false);cube(weaponRoot,0,-.14,.02,.105,.28,.18,grip,false);if(name!=='pistol')cube(weaponRoot,0,.11,-.12,.09,.09,.32,sight,false);muzzleFlash=new THREE.Mesh(new THREE.SphereGeometry(.095,8,6),new THREE.MeshBasicMaterial({color:0xffd37b}));muzzleFlash.position.set(0,0,-size[2]*.82);muzzleFlash.visible=false;weaponRoot.add(muzzleFlash);}updateWeaponHUD();}
+function weaponPart(parent,geo,material,pos,rot){const m=new THREE.Mesh(geo,material);m.position.set(...pos);if(rot)m.rotation.set(...rot);m.castShadow=false;m.receiveShadow=false;parent.add(m);return m;}
+function buildWeaponModel(name){
+ const g=new THREE.Group(),metal=new THREE.MeshStandardMaterial({color:0x202629,metalness:.82,roughness:.28}),steel=new THREE.MeshStandardMaterial({color:0x596165,metalness:.9,roughness:.22}),polymer=new THREE.MeshStandardMaterial({color:0x171a1b,roughness:.72}),rubber=new THREE.MeshStandardMaterial({color:0x090b0c,roughness:.96});
+ const long=name!=='pistol',barrel=name==='shotgun'?.72:name==='rifle'?.62:name==='smg'?.42:.24;
+ weaponPart(g,new THREE.BoxGeometry(long?.14:.12,long?.13:.12,long?.38:.27),metal,[0,0,-.16]);
+ weaponPart(g,new THREE.CylinderGeometry(name==='shotgun'?.035:.022,name==='shotgun'?.035:.022,barrel,12),steel,[0,.015,-.39-barrel/2],[Math.PI/2,0,0]);
+ weaponPart(g,new THREE.BoxGeometry(.105,.19,.17),polymer,[0,-.145,-.015],[.18,0,0]);
+ weaponPart(g,new THREE.BoxGeometry(.085,.035,.17),rubber,[0,-.24,.015]);
+ weaponPart(g,new THREE.BoxGeometry(.035,.06,.16),steel,[.01,.105,-.12]);
+ weaponPart(g,new THREE.BoxGeometry(.045,.045,.07),steel,[0,.105,-.31]);
+ if(long){
+  weaponPart(g,new THREE.BoxGeometry(.105,.11,name==='rifle'?.32:.24),polymer,[0,-.015,.23]);
+  weaponPart(g,new THREE.BoxGeometry(.095,.13,name==='shotgun'?.28:.2),rubber,[0,-.015,.43]);
+  weaponPart(g,new THREE.BoxGeometry(.115,.095,name==='shotgun'?.42:.28),polymer,[0,.005,-.38]);
+  if(name!=='shotgun')weaponPart(g,new THREE.BoxGeometry(.085,.18,.12),polymer,[0,-.16,-.1]);
+  weaponPart(g,new THREE.BoxGeometry(.025,.035,.1),steel,[0,.09,-.42]);
+ }else{
+  weaponPart(g,new THREE.BoxGeometry(.1,.045,.2),steel,[0,.065,-.14]);
+  weaponPart(g,new THREE.BoxGeometry(.035,.055,.045),steel,[0,.105,-.29]);
+ }
+ const guard=new THREE.Mesh(new THREE.TorusGeometry(.055,.009,5,12,Math.PI),steel);guard.rotation.x=Math.PI/2;guard.position.set(0,-.12,-.05);g.add(guard);
+ return {group:g,barrel};
+}
+function equipWeapon(name){if(!weaponDefs[name])return;equippedWeapon=name;if(weaponRoot){weaponRoot.clear();const built=buildWeaponModel(name);weaponRoot.add(built.group);muzzleFlash=new THREE.Mesh(new THREE.SphereGeometry(.075,8,6),new THREE.MeshBasicMaterial({color:0xffd37b}));muzzleFlash.position.set(0,.015,-.39-built.barrel);muzzleFlash.visible=false;weaponRoot.add(muzzleFlash);}updateWeaponHUD();}
 function initPlayerWeapons(){if(weaponRoot)weaponRoot.parent?.remove(weaponRoot);weaponRoot=new THREE.Group();weaponRoot.position.set(.29,1.34,-.38);playerAvatar.add(weaponRoot);equipWeapon(equippedWeapon);}
 function reloadWeapon(){const w=weaponDefs[equippedWeapon],needed=w.capacity-w.mag;if(needed<=0||w.reserve<=0){toast('No necesitás recargar.');return;}const amount=Math.min(needed,w.reserve);w.mag+=amount;w.reserve-=amount;updateWeaponHUD();toast('Recargaste '+w.label.toLowerCase()+'.');}
 function shoot(){
@@ -1727,7 +1760,8 @@ function update(dt){
  playerAvatar.rotation.x=THREE.MathUtils.damp(playerAvatar.rotation.x,leanForward,7,dt);
  playerAvatar.rotation.z=THREE.MathUtils.damp(playerAvatar.rotation.z,leanSide,7,dt);
  const gait=running?Math.sin(locomotionPhase*2):0;
- playerAvatar.position.y=player.pos.y+(running?Math.abs(gait)*.025:Math.sin(clock.elapsedTime*1.5)*.006);
+ playerAvatar.scale.y=THREE.MathUtils.damp(playerAvatar.scale.y,player.crouching ? .88 : 1,12,dt);
+ playerAvatar.position.y=player.pos.y+(player.crouching?-.12:running?Math.abs(gait)*.025:Math.sin(clock.elapsedTime*1.5)*.006);
  if(playerAvatar.userData.human){
   playAction(playerAvatar,locomotion,locomotionRate,dt);
   playerAvatar.userData.mixer.update(dt);
