@@ -85,8 +85,25 @@ const { chromium } = require('playwright');
     console.log('REPORT', JSON.stringify(report));
     // Walk, then run, and check that the player actually moves.
     const before = await desktop.evaluate(() => window.__debug.player.pos.toArray());
+    const walkPoseA = await desktop.evaluate(() => {
+      const bones = [];
+      window.__debug.playerAvatar.userData.model.traverse(o => {
+        if (o.isBone) bones.push([o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w]);
+      });
+      return bones;
+    });
     await desktop.keyboard.down('KeyW');
-    await desktop.waitForTimeout(12000);
+    await desktop.waitForTimeout(1500);
+    const walkPoseB = await desktop.evaluate(() => {
+      const bones = [];
+      window.__debug.playerAvatar.userData.model.traverse(o => {
+        if (o.isBone) bones.push([o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w]);
+      });
+      return bones;
+    });
+    const walkMotion = walkPoseA.some((a, i) => walkPoseB[i] &&
+      Math.abs(a[0]-walkPoseB[i][0])+Math.abs(a[1]-walkPoseB[i][1])+Math.abs(a[2]-walkPoseB[i][2])+Math.abs(a[3]-walkPoseB[i][3]) > 0.01);
+    await desktop.waitForTimeout(10500);
     await desktop.screenshot({ path: 'screenshots/caminando.png', timeout: 120000 });
     await desktop.keyboard.up('KeyW');
     const after = await desktop.evaluate(() => window.__debug.player.pos.toArray());
@@ -100,6 +117,7 @@ const { chromium } = require('playwright');
       }
     }
     if (!idleMotion) problems.push('La pose idle no cambia: posible T-pose o rig sin animación efectiva');
+    if (!walkMotion) problems.push('La pose walk no cambia: el rig no está reproduciendo locomoción');
     if (report.axleAlongCar > 0.1) problems.push('ruedas mal orientadas');
     if (Math.hypot(after[0] - before[0], after[2] - before[2]) < 0.5) problems.push('el jugador no avanza');
     if (problems.length) errors.push(...problems);
