@@ -7,3 +7,16 @@
 #vehicle-hud small{font-size:9px;color:#c9c2b2}
 
 #minimap{position:fixed;left:22px;top:105px;width:150px;height:150px;z-index:3;pointer-events:none;filter:drop-shadow(0 3px 10px #0008)}@media(max-width:760px){#minimap{top:155px;left:12px;width:112px;height:112px}.stats{max-width:90vw}}\n#wanted-level{letter-spacing:2px;color:#f0b84a;text-shadow:0 0 8px #c54b36}.stats span{white-space:nowrap}
+#touch-controls{display:none}
+@media(max-width:760px),(pointer:coarse){
+ #touch-controls{display:flex;position:fixed;z-index:8;left:0;right:0;bottom:18px;justify-content:space-between;align-items:flex-end;padding:0 14px;pointer-events:none;gap:12px}
+ .touch-pad,.touch-actions{pointer-events:auto;display:flex;flex-direction:column;gap:7px}
+ .touch-pad{align-items:center}.touch-pad>div{display:flex;gap:7px}
+ .touch-actions{display:grid;grid-template-columns:repeat(2,minmax(72px,1fr));max-width:48vw}
+ #touch-controls button{min-width:42px;min-height:42px;border:1px solid #ffffff55;border-radius:12px;background:#101a20cc;color:#fff4dc;font-weight:800;font-size:12px;backdrop-filter:blur(8px);touch-action:none;user-select:none}
+ .touch-pad button{width:46px;height:46px;font-size:17px!important}
+ #help{display:none}
+ #hud{max-width:100vw}
+ #mission{max-width:58vw}
+ #crosshair{opacity:.65}
+}
