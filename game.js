@@ -971,7 +971,9 @@ function saveGameNow(){
 try{
  const saved=JSON.parse(localStorage.getItem('pcls-save')||'null');
  if(saved?.v===1){
-  storyStage=THREE.MathUtils.clamp(Number(saved.storyStage)||0,0,4);\n  playerCash=THREE.MathUtils.clamp(Number(saved.playerCash)||250000,0,999999999);\n  playerHealth=THREE.MathUtils.clamp(Number(saved.playerHealth)||100,1,100);
+  storyStage=THREE.MathUtils.clamp(Number(saved.storyStage)||0,0,4);
+  playerCash=THREE.MathUtils.clamp(Number(saved.playerCash)||250000,0,999999999);
+  playerHealth=THREE.MathUtils.clamp(Number(saved.playerHealth)||100,1,100);
   if(Number.isFinite(saved.x)&&Number.isFinite(saved.z)){
    player.pos.set(THREE.MathUtils.clamp(saved.x,-290,290),0,THREE.MathUtils.clamp(saved.z,-290,290));
    playerBody.setTranslation({x:player.pos.x,y:.92,z:player.pos.z},true);
