@@ -1,5 +1,10 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import RAPIER from 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.17.3/rapier.es.js';
+await RAPIER.init();
+const physicsWorld = new RAPIER.World({x:0,y:-9.81,z:0});
+physicsWorld.timestep = 1/60;
+const physicsEvents = new RAPIER.EventQueue(true);
 
 /* PARAGUAY: CIUDAD SIN LEY — Distrito Centro
    Original procedural PBR maps + instanced street assets.
@@ -179,6 +184,15 @@ for(let gx=-4;gx<=4;gx++)for(let gz=-4;gz<=4;gz++){
   const z=bz+(Math.random()-.5)*14;
   makeBuilding(x,z,seed++);
  }
+}
+
+// Rapier physics: solid ground and static building collision bodies.
+const groundBody=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.35,0));
+physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(325,.22,325),groundBody);
+for(const building of buildingGroups){
+ const {w,h,d}=building.userData.dimensions;
+ const body=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(building.position.x,h/2,building.position.z));
+ physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(w/2,h/2,d/2),body);
 }
 
 // Instanced tropical trees, palms and street-side saplings.
@@ -536,6 +550,15 @@ function talkToNPC(){
 // Player / input / movement
 const player={pos:new THREE.Vector3(0,0,52),yaw:0,pitch:0,vel:new THREE.Vector3(),grounded:true};
 playerAvatar.position.copy(player.pos);
+const playerBody=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.pos.x,.92,player.pos.z));
+const playerCollider=physicsWorld.createCollider(RAPIER.ColliderDesc.capsule(.54,.36).setFriction(.0).setRestitution(0),playerBody);
+const characterController=physicsWorld.createCharacterController(.08);
+characterController.setSlideEnabled(true);
+characterController.setMaxSlopeClimbAngle(Math.PI/4);
+characterController.setMinSlopeSlideAngle(Math.PI/3);
+characterController.setApplyImpulsesToDynamicBodies(true);
+characterController.enableAutostep(.35,.2,true);
+characterController.enableSnapToGround(.18);
 camera.position.set(0,3.6,60);camera.lookAt(0,1.4,52);
 const keys={};let locked=false,missionDone=false;player.climbing=false;player.punchTimer=0;
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')interact();if(e.code==='KeyF')punch()});
@@ -557,9 +580,27 @@ function update(dt){
  if(keys.KeyW)move.add(f);if(keys.KeyS)move.sub(f);if(keys.KeyD)move.add(r);if(keys.KeyA)move.sub(r);
  if(move.lengthSq())move.normalize();
  const wall=nearestClimbable();player.climbing=!!(keys.KeyC&&wall);
- if(player.climbing){player.vel.y=0;player.grounded=false;player.pos.y=THREE.MathUtils.clamp(player.pos.y+((keys.KeyW?1:0)-(keys.KeyS?1:0))*4.2*dt,0,wall.box.max.y+.3);player.pos.addScaledVector(r,(keys.KeyD?1:0)-(keys.KeyA?1:0));}
- else{player.pos.addScaledVector(move,(keys.ShiftLeft||keys.ShiftRight?12:6.5)*dt);if(keys.Space&&player.grounded){player.vel.y=7;player.grounded=false}player.vel.y-=19*dt;player.pos.y+=player.vel.y*dt;if(player.pos.y<0){player.pos.y=0;player.vel.y=0;player.grounded=true}}
- player.pos.x=THREE.MathUtils.clamp(player.pos.x,-300,300);player.pos.z=THREE.MathUtils.clamp(player.pos.z,-300,300);
+ if(player.climbing){
+  player.vel.y=0;player.grounded=false;
+  player.pos.y=THREE.MathUtils.clamp(player.pos.y+((keys.KeyW?1:0)-(keys.KeyS?1:0))*3.2*dt,0,wall.box.max.y+.3);
+  player.pos.addScaledVector(r,((keys.KeyD?1:0)-(keys.KeyA?1:0))*3.2*dt);
+ } else {
+  const speed=(keys.ShiftLeft||keys.ShiftRight?7.2:4.1);
+  const desired=move.clone().multiplyScalar(speed*dt);
+  if(keys.Space&&player.grounded){player.vel.y=5.2;player.grounded=false}
+  player.vel.y=Math.max(-22,player.vel.y-19*dt);
+  desired.y=player.vel.y*dt;
+  characterController.computeColliderMovement(playerCollider,{x:desired.x,y:desired.y,z:desired.z});
+  const corrected=characterController.computedMovement();
+  const current=playerBody.translation();
+  const next={x:THREE.MathUtils.clamp(current.x+corrected.x,-300,300),y:Math.max(.92,current.y+corrected.y),z:THREE.MathUtils.clamp(current.z+corrected.z,-300,300)};
+  playerBody.setNextKinematicTranslation(next);
+  physicsWorld.step(physicsEvents);
+  const actual=playerBody.translation();player.pos.set(actual.x,Math.max(0,actual.y-.92),actual.z);
+  player.grounded=characterController.computedGrounded();
+  if(player.grounded&&player.vel.y<0)player.vel.y=0;
+ }
+ if(player.climbing){playerBody.setNextKinematicTranslation({x:player.pos.x,y:player.pos.y+.92,z:player.pos.z});physicsWorld.step(physicsEvents);}
  playerAvatar.position.copy(player.pos);playerAvatar.rotation.y=playerAvatar.userData.facingYaw??0;
  const running=move.lengthSq()>0,phase=clock.elapsedTime*(keys.ShiftLeft||keys.ShiftRight?12:8);
  const limbs=playerAvatar.userData.limbs;if(!playerAvatar.userData.referenceModel&&limbs){limbs.legs[0].rotation.x=player.climbing?-.25:(running?Math.sin(phase)*.58:0);limbs.legs[1].rotation.x=player.climbing ? .25 :(running?-Math.sin(phase)*.58:0);limbs.arms[0].rotation.x=player.punchTimer>0?-1.65:(player.climbing?-1.15:(running?-Math.sin(phase)*.42:0));limbs.arms[1].rotation.x=player.climbing?-1.15:(running?Math.sin(phase)*.42:0);}player.punchTimer=Math.max(0,player.punchTimer-dt);
