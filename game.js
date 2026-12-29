@@ -260,7 +260,7 @@ const rand=()=>{seedState=(seedState*1664525+1013904223)>>>0;return seedState/42
 function makeBuilding(x,z,w,d,h,front,seed,signIndex){
  const group=new THREE.Group();group.position.set(x,0,z);group.rotation.y=front<0?Math.PI:0;world.add(group);
  group.userData.dimensions={w,h,d};
- if(seed%3===0&&w>=6.2){group.userData.storefront={name:['ALMACÉN SAN MIGUEL','FARMACIA DEL CENTRO','KIOSCO COSTANERA','MINIMERCADO ÑANDUTÍ'][Math.floor(seed/3)%4],robbed:false};storeEntrances.push(group);}
+ if(seed%3===0&&w>=6.2){group.userData.storefront={name:['ALMACÉN SAN MIGUEL','FARMACIA DEL CENTRO','KIOSCO COSTANERA','MINIMERCADO ÑANDUTÍ'][Math.floor(seed/3)%4],robbed:false,group};storeEntrances.push(group);}
  buildingGroups.push(group);
  const wall=new THREE.Mesh(uvBox(w,h,d),facadeMats[seed%facadeMats.length]);wall.position.y=h/2;wall.castShadow=highTier;wall.receiveShadow=true;group.add(wall);
  const f=d/2,style=seed%3;
@@ -701,7 +701,7 @@ function syncPlayerCar(dt,steer){
  playerCar.root.position.set(p.x,p.y-.9,p.z);playerCar.root.quaternion.set(r.x,r.y,r.z,r.w);
  spinWheels(playerCar,v.x*forward.x+v.z*forward.z,dt,steer);
 }
-let driving=false;
+let driving=false,activeStore=null;
 function nearestVehicle(){
  const candidates=[playerCar,...trafficCars,...parkedCars];
  let best=null,bestDistance=6.2;
@@ -1431,8 +1431,48 @@ renderer.domElement.addEventListener('click',()=>{if(!isMobile&&$('start').style
 document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);
 document.addEventListener('mousemove',e=>{if(locked){player.yaw-=e.movementX*.0022;player.pitch=THREE.MathUtils.clamp(player.pitch-e.movementY*.002,-1.35,1.35)}});
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2500)}
+function nearbyStore(){
+ let best=null,distance=3.2;
+ for(const group of storeEntrances){
+  const store=group.userData.storefront;if(!store?.entry)continue;
+  const d=Math.hypot(player.pos.x-store.entry.x,player.pos.z-store.entry.z);
+  if(d<distance){distance=d;best=store;}
+ }
+ return best;
+}
+function enterStore(store){
+ activeStore=store;playerMoveVelocity.set(0,0,0);player.vel.set(0,0,0);
+ player.pos.set(STORE_ROOM.x,0,STORE_ROOM.z+3.8);playerBody.setTranslation({x:player.pos.x,y:.93,z:player.pos.z},true);
+ playerAvatar.position.copy(player.pos);playerAvatar.visible=true;cameraFollowReady=false;
+ mapCanvas.style.display='none';toast('Entraste a '+store.name+'. E en el mostrador para robar la caja; E en la puerta para salir.');
+}
+function exitStore(){
+ const store=activeStore,group=store?.group;
+ if(!group)return;
+ const forward=new THREE.Vector3(0,0,1).applyQuaternion(group.quaternion);
+ const exit=store.entry.clone().addScaledVector(forward,1.6);
+ player.pos.set(exit.x,0,exit.z);playerBody.setTranslation({x:exit.x,y:.93,z:exit.z},true);
+ playerAvatar.position.copy(player.pos);player.yaw=Math.atan2(-forward.x,-forward.z);
+ activeStore=null;cameraFollowReady=false;mapCanvas.style.display='';
+ toast('Saliste del local.');
+}
 function interact(){
  if(driving){exitVehicle();return;}
+ if(activeStore){
+  const counterDistance=Math.hypot(player.pos.x-STORE_ROOM.x,player.pos.z-(STORE_ROOM.z-2.7));
+  const doorDistance=Math.hypot(player.pos.x-STORE_ROOM.x,player.pos.z-(STORE_ROOM.z+4.8));
+  if(counterDistance<2.6&&!activeStore.robbed){
+   activeStore.robbed=true;const reward=75000+Math.floor(Math.random()*75000);
+   playerCash+=reward;raiseWanted(2);
+   for(const npc of npcActors){const d=Math.hypot(npc.position.x-player.pos.x,npc.position.z-player.pos.z);if(d<55){npc.userData.panicTimer=Math.max(npc.userData.panicTimer||0,8);npc.userData.fleeReason='store-robbery';}}
+   toast('Robaste la caja: ₲ '+reward.toLocaleString('es-PY')+'. ¡Alarma activada!');
+   updatePlayerHUD();saveGameNow();return;
+  }
+  if(doorDistance<2.8){exitStore();return;}
+  toast(activeStore.robbed?'La caja está vacía. Buscá la salida.':'Acercate al mostrador para abrir la caja.');
+  return;
+ }
+ const store=nearbyStore();if(store){enterStore(store);return;}
  const nearby=nearestVehicle();
  if(nearby){enterVehicle(nearby.car);return;}
  talkToNPC();
@@ -1545,7 +1585,7 @@ function update(dt){
   desired.y=player.vel.y*dt;
   characterController.computeColliderMovement(playerCollider,desired);
   const corrected=characterController.computedMovement(),current=playerBody.translation();
-  playerBody.setNextKinematicTranslation({x:THREE.MathUtils.clamp(current.x+corrected.x,-240,240),y:current.y+corrected.y,z:THREE.MathUtils.clamp(current.z+corrected.z,-240,240)});
+  playerBody.setNextKinematicTranslation({x:THREE.MathUtils.clamp(current.x+corrected.x,activeStore?-320:-240,activeStore?320:240),y:current.y+corrected.y,z:THREE.MathUtils.clamp(current.z+corrected.z,activeStore?-320:-240,activeStore?320:240)});
   player.grounded=characterController.computedGrounded();
   if(player.grounded&&player.vel.y<0)player.vel.y=0;
  }
