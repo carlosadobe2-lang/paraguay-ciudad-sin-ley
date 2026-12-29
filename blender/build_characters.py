@@ -211,7 +211,21 @@ for name, folder in AVATARS.items():
             for frame in (first, (first + last) // 2):
                 bpy.context.scene.frame_set(frame)
                 poses.append([round(v, 3) for v in bone.matrix_basis.to_quaternion()] if bone else None)
-            slots = [(sl.identifier, sl.target_id_type) for sl in getattr(action, 'slots', [])]
+            slots = []
+            for slot in getattr(action, 'slots', []):
+                count = rotations = 0
+                try:
+                    for layer in action.layers:
+                        for action_strip in layer.strips:
+                            bag = action_strip.channelbag(slot)
+                            if bag:
+                                for fc in bag.fcurves:
+                                    if fc.data_path.startswith('pose.bones['):
+                                        count += 1
+                                        rotations += int(fc.data_path.endswith(('rotation_quaternion', 'rotation_euler', 'rotation_axis_angle')))
+                except Exception as exc:
+                    print('SLOT_INSPECT_WARNING', clip, slot.identifier, repr(exc))
+                slots.append((slot.identifier, slot.target_id_type, count, rotations))
             print('SOURCE', clip, 'frames', first, last, 'thigh', poses, 'slots', slots, 'mode', bone.rotation_mode if bone else None)
         for obj in imported:
             bpy.data.objects.remove(obj, do_unlink=True)
