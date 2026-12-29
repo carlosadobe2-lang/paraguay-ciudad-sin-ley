@@ -20,13 +20,14 @@ const { chromium } = require('playwright');
     });
     const desktop = await browser.newPage({ viewport: { width: 1365, height: 820 } });
     watch(desktop);
+    desktop.setDefaultTimeout(240000); // software rendering on CI is very slow
     await desktop.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded', timeout: 60000 });
     await desktop.waitForFunction(() => document.querySelectorAll('canvas').length >= 2, null, { timeout: 60000 });
-    await desktop.click('#play');
+    await desktop.click('#play', { noWaitAfter: true, timeout: 240000 });
     await desktop.waitForFunction(() => {
       const fps = document.getElementById('fps')?.textContent;
       return fps && fps !== '--';
-    }, null, { timeout: 30000 });
+    }, null, { timeout: 240000 });
     const desktopState = await desktop.evaluate(() => ({
       canvases: document.querySelectorAll('canvas').length,
       fps: document.getElementById('fps')?.textContent,

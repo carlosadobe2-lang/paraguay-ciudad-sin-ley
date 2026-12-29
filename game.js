@@ -314,6 +314,7 @@ const treeSpots=TREE_TYPES.map(()=>[]);
  let i=0;
  for(let x=-154;x<=154;x+=11)for(const z of [-9.9,9.9]){
   if(Math.abs(x-Math.round(x/44)*44)<9||(x>48&&x<64&&z>0)||(x<-52&&x>-80&&z>0))continue;
+  if(isMobile&&i%2){i++;continue;} // half the trees on phones
   treeSpots[(i*3+(z>0?1:0))%4].push([x+((i*5)%3-1),z]);i++;
  }
 }

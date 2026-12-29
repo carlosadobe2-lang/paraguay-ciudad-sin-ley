@@ -27,7 +27,13 @@ mkdir -p assets/models
 # Vehicles: prefer the "moving pack" GLB (separate wheels); fall back to the static model.
 for slug in black-sedan-car green-sedan-car blue-sedan-car burgundy-sedan-car beige-sedan-car hybrid-hatchback-car rusty-old-pickup-truck indian-state-transport-bus mango-tree purple-jacaranda-tree large-green-oak-tree queen-palm-tree; do
   out="assets/models/$slug.glb"
-  case "$slug" in *-tree) : ;; *) curl -fsSL --retry 2 "https://mint.gg/api/moving-packs/free/$slug" -o "$out" || rm -f "$out" ;; esac
+  case "$slug" in *-tree) : ;; *)
+    for try in 1 2 3; do
+      code=$(curl -sSL -o "$out" -w '%{http_code}' "https://mint.gg/api/moving-packs/free/$slug" || true)
+      [ "$code" = 200 ] && break
+      echo "PACK $slug HTTP $code (try $try)"; rm -f "$out"; [ "$code" = 429 ] || break; sleep 25
+    done ;;
+  esac
   [ -f "$out" ] && [ "$(head -c 4 "$out")" = glTF ] || curl -fsSL --retry 2 "https://mint.gg/free-3d-models/download/$slug.glb" -o "$out" || true
   if [ -f "$out" ] && [ "$(head -c 4 "$out")" = glTF ]; then python3 tools/inspect_glb.py "$out"; else echo "GLB missing $slug"; rm -f "$out"; fi
 done
