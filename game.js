@@ -315,6 +315,8 @@ function createPerson({name='Vecino',role='Vecina',skin=0,shirt='476c55',pants='
  const beltMat=new THREE.MeshStandardMaterial({color:0x30251c,roughness:.85});
  const belt=new THREE.Mesh(new THREE.TorusGeometry(.245,.025,6,20),beltMat);belt.position.set(0,1.05,0);belt.rotation.x=Math.PI/2;root.add(belt);
  if(gender==='f'){
+  ellipsoid(root,hairMat,[-.22,1.94,.02],[.075,.27,.09]);ellipsoid(root,hairMat,[.22,1.94,.02],[.075,.27,.09]);
+  for(const side of [-1,1])ellipsoid(root,new THREE.MeshStandardMaterial({color:0xb58b42,metalness:.65,roughness:.35}),[side*.27,1.83,-.01],[.035,.055,.025]);
   // Long skirt layer over legs
   const skirt=new THREE.Mesh(new THREE.CylinderGeometry(.22,.42,.62,18),bottom);skirt.position.y=.75;skirt.castShadow=true;root.add(skirt);
  }
@@ -358,9 +360,9 @@ function makeNPC(data,x,z,index){
  actor.userData.origin=new THREE.Vector3(x,0,z);
  actor.userData.target=new THREE.Vector3(x+(Math.random()-.5)*8,0,z+(Math.random()-.5)*8);
  actor.userData.speed=.35+Math.random()*.42;
- npcGroup.add(actor);npcActors.push(actor);return actor;
+ npcGroup.add(actor);actor.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});npcActors.push(actor);return actor;
 }
-for(let i=0;i<(isMobile?16:28);i++){
+for(let i=0;i<(isMobile?12:22);i++){
  let x,z,tries=0;
  do{x=(Math.random()-.5)*118;z=18+(Math.random()-.5)*118;tries++}
  while(tries<30&&(Math.abs(x%44)<9||Math.abs(z%44)<9||Math.hypot(x,z-52)<11));
@@ -385,6 +387,7 @@ let nearbyNPC=null;
 function updateNPCs(dt){
  for(const actor of npcActors){
   const p=actor.position,t=actor.userData.target;
+  if(actor.userData.historic){actor.userData.walkPhase+=dt*1.2;continue}
   const dx=t.x-p.x,dz=t.z-p.z,dist=Math.hypot(dx,dz);
   if(dist<.65||dist>14){actor.userData.target.set(actor.userData.origin.x+(Math.random()-.5)*9,0,actor.userData.origin.z+(Math.random()-.5)*9)}
   else {p.x+=dx/dist*actor.userData.speed*dt;p.z+=dz/dist*actor.userData.speed*dt;actor.rotation.y=Math.atan2(-dx,-dz)}
