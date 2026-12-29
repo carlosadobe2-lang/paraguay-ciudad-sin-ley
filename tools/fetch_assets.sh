@@ -40,7 +40,7 @@ done
 
 # CC0 Mint models: realistic city fauna and street furniture (optional downloads).
 # Missing assets never block the build; the game keeps its procedural environment.
-for slug in golden-retriever-dog tabby-cat pigeon wooden-park-bench victorian-street-lamp; do
+for slug in golden-retriever-dog tabby-house-cat city-pigeon wooden-park-bench victorian-street-lamp; do
   out="assets/models/$slug.glb"
   [ -s "$out" ] || curl -fsSL --retry 2 "https://mint.gg/free-3d-models/download/$slug.glb" -o "$out" || true
   if [ -s "$out" ] && [ "$(head -c 4 "$out")" = glTF ]; then
