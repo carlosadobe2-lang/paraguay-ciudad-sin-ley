@@ -1224,10 +1224,12 @@ function updatePolice(dt){
  }
  const dx=player.pos.x-policeOfficer.position.x,dz=player.pos.z-policeOfficer.position.z,dist=Math.hypot(dx,dz);
  if(dist>1.65){
-  const step=Math.min(dist-1.55,(2.5+wantedLevel*.45)*dt);
+  const targetSpeed=2.5+wantedLevel*.45;
+  policeOfficer.userData.motionSpeed=THREE.MathUtils.damp(policeOfficer.userData.motionSpeed||0,targetSpeed,4.5,dt);
+  const step=Math.min(dist-1.55,policeOfficer.userData.motionSpeed*dt);
   policeOfficer.position.x+=dx/Math.max(dist,.001)*step;
   policeOfficer.position.z+=dz/Math.max(dist,.001)*step;
-  policeOfficer.rotation.y=Math.atan2(-dx,-dz);
+  policeOfficer.rotation.y=dampAngle(policeOfficer.rotation.y,Math.atan2(-dx,-dz),dt,8);
   if(policeOfficer.userData.human)playAction(policeOfficer,'run',.8);
   const phase=clock.elapsedTime*8;
   const limbs=policeOfficer.userData.limbs;
