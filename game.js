@@ -234,7 +234,7 @@ const windowMat=mats.glass;
 const balconyMat=new THREE.MeshStandardMaterial({color:0x343b39,metalness:.65,roughness:.6});
 const shutterMats=[0x2f6b57,0x7a3b2e,0x2e4a78,0x55524c].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.7}));
 const awningMats=[0x9c4434,0xe4ad38,0x2f6b57,0x2e4a78].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.85}));
-const buildingGroups=[];
+const buildingGroups=[],storeEntrances=[];
 const shopMats=[0,1,2,3].map(v=>new THREE.MeshStandardMaterial({roughness:.45,metalness:.1,map:canvasTexture(512,256,g=>{
  g.fillStyle=['#2b2622','#1f2a2c','#33251f','#22242e'][v];g.fillRect(0,0,512,256);
  for(let row=0;row<4;row++){g.fillStyle='#6d5a45';g.fillRect(12,62+row*48,488,5);
@@ -259,7 +259,9 @@ const rand=()=>{seedState=(seedState*1664525+1013904223)>>>0;return seedState/42
 // A building faces +z locally; `front` = -1 turns it towards -z.
 function makeBuilding(x,z,w,d,h,front,seed,signIndex){
  const group=new THREE.Group();group.position.set(x,0,z);group.rotation.y=front<0?Math.PI:0;world.add(group);
- group.userData.dimensions={w,h,d};buildingGroups.push(group);
+ group.userData.dimensions={w,h,d};
+ if(seed%3===0&&w>=6.2){group.userData.storefront={name:['ALMACÉN SAN MIGUEL','FARMACIA DEL CENTRO','KIOSCO COSTANERA','MINIMERCADO ÑANDUTÍ'][Math.floor(seed/3)%4],robbed:false};storeEntrances.push(group);}
+ buildingGroups.push(group);
  const wall=new THREE.Mesh(uvBox(w,h,d),facadeMats[seed%facadeMats.length]);wall.position.y=h/2;wall.castShadow=highTier;wall.receiveShadow=true;group.add(wall);
  const f=d/2,style=seed%3;
  cube(group,0,h+.12,0,w+.24,.24,d+.24,mats.roof);
@@ -342,6 +344,42 @@ function optimizeBuildingMeshes(){
  }
 }
 optimizeBuildingMeshes();
+
+// Small reusable interiors sit outside the playable street grid but inside the streamed world bounds.
+const STORE_ROOM={x:280,z:280};
+cube(world,STORE_ROOM.x,.1,STORE_ROOM.z,14,.2,12,mats.concrete,false,true);
+fixedBox(STORE_ROOM.x,.1,STORE_ROOM.z,14,.2,12);
+const storeWallMat=new THREE.MeshStandardMaterial({color:0x9a8b70,roughness:.92});
+cube(world,STORE_ROOM.x-7,2.1,STORE_ROOM.z, .25,4,12,storeWallMat,false,true);
+cube(world,STORE_ROOM.x+7,2.1,STORE_ROOM.z, .25,4,12,storeWallMat,false,true);
+cube(world,STORE_ROOM.x,2.1,STORE_ROOM.z-6,14,4,.25,storeWallMat,false,true);
+cube(world,STORE_ROOM.x-4.4,2.1,STORE_ROOM.z+6,5.2,4,.25,storeWallMat,false,true);
+cube(world,STORE_ROOM.x+4.4,2.1,STORE_ROOM.z+6,5.2,4,.25,storeWallMat,false,true);
+fixedBox(STORE_ROOM.x-7,2.1,STORE_ROOM.z,.25,4,12);
+fixedBox(STORE_ROOM.x+7,2.1,STORE_ROOM.z,.25,4,12);
+fixedBox(STORE_ROOM.x,2.1,STORE_ROOM.z-6,14,4,.25);
+fixedBox(STORE_ROOM.x-4.4,2.1,STORE_ROOM.z+6,5.2,4,.25);
+fixedBox(STORE_ROOM.x+4.4,2.1,STORE_ROOM.z+6,5.2,4,.25);
+cube(world,STORE_ROOM.x,3.9,STORE_ROOM.z,14,.2,12,mats.roof,false,true);
+const storeShelfMat=new THREE.MeshStandardMaterial({color:0x4e5a54,roughness:.78});
+const storeProductMats=[0xd8a84d,0x9b4e3f,0x4c7e9d,0x6d9858].map(color=>new THREE.MeshStandardMaterial({color,roughness:.7}));
+for(const x of [STORE_ROOM.x-5.6,STORE_ROOM.x+5.6]){
+ cube(world,x,1.25,STORE_ROOM.z-1.2,.7,2.5,4.8,storeShelfMat,false,true);
+ for(let y=0;y<3;y++)for(let z=-2;z<=2;z+=1.1)cube(world,x, .55+y*.72,STORE_ROOM.z-1.2+z,.5,.38,.48,storeProductMats[(y+Math.round(z)+4)%storeProductMats.length],false,true);
+}
+const storeCounter=cube(world,STORE_ROOM.x, .62,STORE_ROOM.z-2.7,4.2,1.24,.9,new THREE.MeshStandardMaterial({color:0x79543a,roughness:.85}),false,true);
+const storeRegister=cube(world,STORE_ROOM.x+.8,1.32,STORE_ROOM.z-2.7,.48,.18,.38,new THREE.MeshStandardMaterial({color:0x242a2a,metalness:.4,roughness:.5}),false,true);
+const storeInteriorLight=new THREE.PointLight(0xffd9a0,2.2,18);storeInteriorLight.position.set(STORE_ROOM.x,3.3,STORE_ROOM.z);world.add(storeInteriorLight);
+for(let i=0;i<storeEntrances.length;i++){
+ const building=storeEntrances[i],{w,d}=building.userData.dimensions;
+ const local=new THREE.Vector3(-w*.3,1.1,d/2+.55);building.updateMatrixWorld(true);
+ const door=building.localToWorld(local.clone());
+ const marker=new THREE.Mesh(new THREE.TorusGeometry(.48,.055,8,24),new THREE.MeshStandardMaterial({color:0x62d9b4,emissive:0x1b8c72,emissiveIntensity:1.5,roughness:.35}));
+ marker.position.copy(door);marker.rotation.y=building.rotation.y;world.add(marker);
+ building.userData.storefront.marker=marker;
+ building.userData.storefront.entry=door;
+ building.userData.storefront.interior={x:STORE_ROOM.x,z:STORE_ROOM.z};
+}
 
 // Rapier: ground (top at y=0), raised sidewalks and one collider per building, matching what is drawn.
 function fixedBox(x,y,z,w,h,d,rot=0){
