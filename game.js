@@ -384,6 +384,51 @@ TREE_TYPES.forEach(async([slug,height],type)=>{
  }
 });
 
+// CC0 fauna from Mint: neighborhood dogs/cats and pigeons make plazas feel inhabited.
+// Each source GLB is loaded once, normalized to a real-world scale, then cloned sparingly.
+const faunaActors=[];
+async function spawnFauna(slug,height,placements){
+ const source=await loadModel(slug);
+ if(!source){console.warn('Fauna opcional no disponible:',slug);return;}
+ source.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(source),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+ const scale=height/Math.max(.001,size.y);
+ const normalized=new THREE.Group(),model=source.clone(true);
+ model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+ model.scale.setScalar(scale);normalized.add(model);
+ for(let i=0;i<placements.length;i++){
+  const [x,z,yaw=0]=placements[i],actor=normalized.clone();
+  actor.position.set(x,.16,z);actor.rotation.y=yaw;
+  actor.userData.fauna={baseY:.16,phase:i*1.7+placements.length,kind:slug};
+  world.add(actor);faunaActors.push(actor);
+ }
+}
+spawnFauna('golden-retriever-dog',.88,[[-32,-205,1.1],[42,-208,-1.8]]);
+spawnFauna('tabby-cat',.34,[[-86,18,.5],[74,61,2.4]]);
+spawnFauna('pigeon',.22,[[-8,-204,0],[2,-202,1.2],[9,-206,2.3],[18,-203,-.7],[28,-207,2.8],[35,-201,.4]]);
+
+// Costanera furniture: repeated meshes use instancing to keep draw calls low.
+const benchWood=new THREE.MeshStandardMaterial({color:0x79543a,roughness:.86});
+const benchIron=new THREE.MeshStandardMaterial({color:0x30383a,metalness:.68,roughness:.58});
+function addInstancedBoxes(specs,material){
+ if(!specs.length)return;
+ const mesh=new THREE.InstancedMesh(boxGeo,material,specs.length),dummy=new THREE.Object3D();
+ specs.forEach((p,i)=>{dummy.position.set(p[0],p[1],p[2]);dummy.rotation.y=p[6]||0;dummy.scale.set(p[3],p[4],p[5]);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
+ mesh.castShadow=highTier;mesh.receiveShadow=true;world.add(mesh);return mesh;
+}
+const benchSeats=[],benchBacks=[],benchLegs=[],binBodies=[],binLids=[];
+for(let x=-270;x<=270;x+=45){
+ const z=-207;
+ benchSeats.push([x,.72,z,2.05,.12,.48,0]);
+ benchBacks.push([x,1.13,z-.2,2.05,.62,.09,0]);
+ for(const dx of [-.78,.78])benchLegs.push([x+dx,.36,z,.11,.72,.12,0]);
+ binBodies.push([x+9,.48,z+.9,.48,.9,.48,0]);
+ binLids.push([x+9,.95,z+.9,.54,.1,.54,0]);
+}
+addInstancedBoxes(benchSeats,benchWood);addInstancedBoxes(benchBacks,benchWood);
+addInstancedBoxes(benchLegs,benchIron);addInstancedBoxes(binBodies,mats.dark);addInstancedBoxes(binLids,benchIron);
+for(let x=-260;x<=260;x+=65)cube(world,x,.32,-213,2.8,.55,1.2,mats.concrete,false,true);
+
 // Utility poles, transformers, and overhead cable bundles.
 const poleMat=new THREE.MeshStandardMaterial({color:0x665a48,roughness:1});
 const wireMat=new THREE.LineBasicMaterial({color:0x242b2d,transparent:true,opacity:.72});
