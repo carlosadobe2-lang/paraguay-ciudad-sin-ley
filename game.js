@@ -353,10 +353,10 @@ function updateVehicle(dt){
  physicsWorld.step(physicsEvents);
  const p=body.translation(),r=body.rotation();
  const yaw=Math.atan2(2*(r.w*r.y+r.x*r.z),1-2*(r.y*r.y+r.z*r.z));
- playerCar.root.position.set(p.x,p.y-.72,p.z);playerCar.root.rotation.y=yaw;
+ playerCar.root.position.set(p.x,p.y-.35,p.z);playerCar.root.rotation.y=yaw;
  const v=body.linvel(),signedSpeed=v.x*forward.x+v.z*forward.z;
  for(const wheel of playerCar.wheels){wheel.rotation.x=steer*.24;wheel.children[0].rotation.x+=signedSpeed*dt*2.5;wheel.children[1].rotation.x=wheel.children[0].rotation.x;}
- player.pos.set(p.x,Math.max(0,p.y-.72),p.z);player.yaw=yaw;
+ player.pos.set(p.x,Math.max(0,p.y-.35),p.z);player.yaw=yaw;
  const camOffset=new THREE.Vector3(Math.sin(yaw)*8,4.1,Math.cos(yaw)*8);
  camera.position.set(p.x+camOffset.x,p.y+camOffset.y,p.z+camOffset.z);
  camera.lookAt(p.x,p.y+.9,p.z);
@@ -687,7 +687,7 @@ document.addEventListener('mousemove',e=>{if(locked){player.yaw-=e.movementX*.00
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2500)}
 function interact(){
  if(driving){exitVehicle();return;}
- if(nearestVehicle()<4.7){enterVehicle();return;}
+ if(nearestVehicle()<6.2){enterVehicle();return;}
  talkToNPC();
 }
 function punch(){player.punchTimer=.32;const hit=npcActors.map(a=>({a,d:Math.hypot(a.position.x-player.pos.x,a.position.z-player.pos.z)})).filter(x=>x.d<2.7).sort((a,b)=>a.d-b.d)[0];if(hit){const dx=hit.a.position.x-player.pos.x,dz=hit.a.position.z-player.pos.z,len=Math.max(.001,Math.hypot(dx,dz));hit.a.position.x+=dx/len*2.2;hit.a.position.z+=dz/len*2.2;toast('Golpe: '+hit.a.userData.name+' retrocede.')}else toast('Puñetazo al aire.')}
@@ -724,7 +724,7 @@ function update(dt){
   if(player.grounded&&player.vel.y<0)player.vel.y=0;
  }
  if(player.climbing){playerBody.setNextKinematicTranslation({x:player.pos.x,y:player.pos.y+.92,z:player.pos.z});physicsWorld.step(physicsEvents);}
- playerAvatar.position.copy(player.pos);playerAvatar.rotation.y=playerAvatar.userData.facingYaw??0;
+ playerAvatar.position.copy(player.pos);playerAvatar.rotation.y=player.yaw;
  const running=move.lengthSq()>0,phase=clock.elapsedTime*(keys.ShiftLeft||keys.ShiftRight?12:8);
  const limbs=playerAvatar.userData.limbs;if(!playerAvatar.userData.referenceModel&&limbs){limbs.legs[0].rotation.x=player.climbing?-.25:(running?Math.sin(phase)*.58:0);limbs.legs[1].rotation.x=player.climbing ? .25 :(running?-Math.sin(phase)*.58:0);limbs.arms[0].rotation.x=player.punchTimer>0?-1.65:(player.climbing?-1.15:(running?-Math.sin(phase)*.42:0));limbs.arms[1].rotation.x=player.climbing?-1.15:(running?Math.sin(phase)*.42:0);}player.punchTimer=Math.max(0,player.punchTimer-dt);
  const camOffset=new THREE.Vector3(Math.sin(player.yaw)*6.4,player.climbing?2.7:3.0+player.pitch*1.8,Math.cos(player.yaw)*6.4);
