@@ -525,7 +525,7 @@ function updateVehicle(dt){
  if(!keys.Space&&preImpactSpeed>12&&impactLoss>8&&vehicleImpactCooldown<=0){playerHealth=Math.max(0,playerHealth-Math.min(35,Math.round(impactLoss*1.4)));vehicleImpactCooldown=1.4;toast('Choque fuerte: el vehículo sufrió un impacto.');updatePlayerHUD();}
  const p=body.translation(),r=body.rotation();
  const yaw=Math.atan2(2*(r.w*r.y+r.x*r.z),1-2*(r.y*r.y+r.z*r.z));
- playerCar.root.position.set(p.x,p.y-.43,p.z);playerCar.root.rotation.y=yaw;
+ playerCar.root.position.set(p.x,p.y-.28,p.z);playerCar.root.rotation.y=yaw;
  const v=body.linvel(),signedSpeed=v.x*forward.x+v.z*forward.z;
  for(let i=0;i<playerCar.wheels.length;i++){const wheel=playerCar.wheels[i];wheel.rotation.y=i>=2?steer*.24:0;wheel.children[0].rotation.x+=signedSpeed*dt*2.5;wheel.children[1].rotation.x=wheel.children[0].rotation.x;}
  player.pos.set(p.x,Math.max(0,p.y-.43),p.z);player.yaw=yaw;
