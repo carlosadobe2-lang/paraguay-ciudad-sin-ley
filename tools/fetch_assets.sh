@@ -68,11 +68,11 @@ blender --background --factory-startup --python-exit-code 1 --python blender/bui
 python3 tools/inspect_glb.py assets/characters/*.glb
 cp "$rb/LICENSE.md" assets/characters/ROCKETBOX-LICENSE.md
 
-# Higher-detail CC0 people from Grab3D. Rigged GLBs include walk/run clips and
-# are directly importable/editable in Blender. Keep Rocketbox as fallback.
+# High-detail CC0 rigged humans from Grab3D. Correct download routes are the
+# model page's dedicated rigged files; keep Rocketbox MIT models as fallback.
 download_cc0_character() {
   local slug="$1" out="$2" url="https://grab3d.com/dl/$1-rigged/$1-rigged.glb"
-  if curl -fsSL --retry 3 "$url" -o "$out" && [ "$(head -c 4 "$out")" = glTF ]; then
+  if curl -fsSL --retry 2 "$url" -o "$out" && [ "$(head -c 4 "$out")" = glTF ]; then
     python3 tools/inspect_glb.py "$out" && echo "CC0_CHARACTER_OK $slug"
   else
     echo "WARNING CC0 character unavailable: $slug; using MIT Rocketbox fallback"
@@ -81,6 +81,17 @@ download_cc0_character() {
 }
 download_cc0_character man-base-character assets/characters/cc0-male.glb
 download_cc0_character woman-base-character assets/characters/cc0-female.glb
-download_cc0_character man-in-t-shirt assets/characters/cc0-casual-male.glb
+
+# Additional CC0 realistic city architecture and vehicle bodies (GLB + embedded PBR).
+# Missing optional assets never block the game; procedural buildings/cars remain visible.
+for slug in realistic-city-building apartment-building brick-apartment-building realistic-modern-car black-car silver-sedan-car; do
+  out="assets/models/$slug.glb"
+  curl -fsSL --retry 2 "https://mint.gg/free-3d-models/download/$slug.glb" -o "$out" || true
+  if [ -s "$out" ] && [ "$(head -c 4 "$out")" = glTF ]; then
+    python3 tools/inspect_glb.py "$out" || { echo "WARNING invalid optional model $slug"; rm -f "$out"; }
+  else
+    echo "OPTIONAL_MODEL_MISSING $slug"; rm -f "$out"
+  fi
+done
 python3 tools/build_asuncion_osm.py || echo 'WARNING GIS unavailable; procedural map fallback remains enabled'
 rm -rf "$work"
