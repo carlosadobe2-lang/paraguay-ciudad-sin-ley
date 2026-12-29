@@ -27,6 +27,8 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Build real Asuncion building footprints from OpenStreetMap
+        run: python3 tools/build_asuncion_osm.py
       - name: Validate JavaScript syntax
         run: node --input-type=module --check < game.js
       - name: Upload site
