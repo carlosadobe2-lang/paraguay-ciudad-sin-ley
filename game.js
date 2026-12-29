@@ -458,9 +458,11 @@ function streetPlate(label){const c=document.createElement('canvas');c.width=512
 function cornerStreetSign(x,z,a,b){const g=new THREE.Group();g.position.set(x,0,z);world.add(g);cylinder(g,0,2.15,0,.075,.095,4.3,poleMat,8);cube(g,0,4.23,0,.12,.12,.12,mats.rust);const one=new THREE.Mesh(new THREE.PlaneGeometry(2.8,.62),streetPlate(a));one.position.set(1.42,3.83,0);one.rotation.y=Math.PI/2;g.add(one);const two=new THREE.Mesh(new THREE.PlaneGeometry(2.8,.62),streetPlate(b));two.position.set(0,3.25,1.42);g.add(two);}
 // Menos carteles, materiales compartidos: mantiene identidad local sin cientos de draw calls.
 const streetPlateMaterials=new Map();
-const cachedStreetPlate=(label)=>{if(!streetPlateMaterials.has(label))streetPlateMaterials.set(label,streetPlate(label));return streetPlateMaterials.get(label);};
-const originalStreetPlate=streetPlate;
-streetPlate=(label)=>cachedStreetPlate(label);
+const createStreetPlateMaterial=streetPlate;
+streetPlate=(label)=>{
+ if(!streetPlateMaterials.has(label))streetPlateMaterials.set(label,createStreetPlateMaterial(label));
+ return streetPlateMaterials.get(label);
+};
 for(let ix=-2;ix<=2;ix++)for(let iz=-2;iz<=2;iz++){const n=(ix+2)*5+(iz+2);cornerStreetSign(ix*44+9,iz*44+9,streetNames[(n*2)%streetNames.length],streetNames[(n*2+1)%streetNames.length]);}
 
 // A few parked compact cars with colored bodywork and glass.
