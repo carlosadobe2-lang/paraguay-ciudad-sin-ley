@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Prints size, triangles, nodes and textures of GLB files (used in the build log)."""
 import json, struct, sys
-for path in sys.argv[1:]:
+allow_locomotion_only = '--allow-locomotion-only' in sys.argv
+paths = [p for p in sys.argv[1:] if p != '--allow-locomotion-only']
+for path in paths:
     data = open(path, 'rb').read()
     if data[:4] != b'glTF':
         print('GLB', path, 'NOT A GLB', data[:60]); continue
@@ -45,7 +47,8 @@ for path in sys.argv[1:]:
         if '/characters/' in path.replace('\\', '/'):
             print('CLIP', path.rsplit('/', 1)[-1], clip.get('name'), 'seconds', round(seconds, 2), 'moving', moving, 'of', total)
     normalized = path.replace('\\\\', '/')
-    if '/characters/' in normalized and not {'idle', 'walk', 'run', 'talk'}.issubset(clips):
+    required = {'walk', 'run'} if allow_locomotion_only and 'cc0-' in path else {'idle', 'walk', 'run', 'talk'}
+    if '/characters/' in normalized and not required.issubset(clips):
         raise SystemExit('Character GLB is missing required clips: ' + path + ' -> ' + repr(sorted(clips)))
     if '/characters/' in normalized and channels < 20:
         raise SystemExit('Character GLB has too few animation channels: ' + path)
