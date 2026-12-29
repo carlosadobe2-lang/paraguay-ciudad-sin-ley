@@ -1026,6 +1026,7 @@ const npcGroup=new THREE.Group();world.add(npcGroup);const npcActors=[];
 function makeNPC(data,x,z,index){
  const type=citizenTypes[index%citizenTypes.length];
  const actor=createPerson({...type,...data});
+ actor.userData.idleVariant=index%3===0?'idle_look_around':'idle_breathe';
  actor.position.set(x,SIDEWALK,z);actor.rotation.y=Math.random()*Math.PI*2;
  actor.scale.setScalar(gender(actor)==='f'?.71:.76); // procedural fallback: ~1.62 m / ~1.74 m
  const npcBody=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x,SIDEWALK+.87,z));
@@ -1111,7 +1112,7 @@ function attachHuman(actor,gltf,height){
  actor.add(holder);
  if(label){label.position.set(0,height+.3,0);actor.add(label);}
  const mixer=new THREE.AnimationMixer(model),actions={};
- for(const name of ['idle','walk','run','talk','idle_breathe','walk_fast','run_fast','walk_start','walk_stop','run_start','run_stop','crouch_idle','crouch_in','crouch_out','turn_left_90','turn_right_90']){
+ for(const name of ['idle','walk','run','talk','idle_breathe','idle_look_around','walk_fast','run_fast','walk_start','walk_stop','run_start','run_stop','crouch_idle','crouch_in','crouch_out','turn_left_90','turn_right_90']){
   const clip=gltf.animations.find(c=>c.name.toLowerCase().replace(/[^a-z]/g,'').includes(name));
   if(clip)actions[name]=mixer.clipAction(clip);
  }
@@ -1416,13 +1417,14 @@ function updateNPCs(dt){
   u.physicsBody?.setNextKinematicTranslation({x:p.x,y:SIDEWALK+.87,z:p.z});
   const label=actor.children.find(o=>o.isSprite);if(label)label.visible=near; // names only up close
   const gaitMode=u.panicTimer>0?'run':'walk';
-  const gaitRate=moving?THREE.MathUtils.clamp(u.motionSpeed/(gaitMode==='run'?3.0:1.05),.7,1.55):1;
+  const gaitRate=moving?THREE.MathUtils.clamp(u.motionSpeed/(gaitMode==='run'?3.8:u.speed>1.1?1.55:1.05),.7,1.4):1;
+  const npcAction=moving?(gaitMode==='run'?'run_fast':u.speed>1.1?'walk_fast':'walk'):(near?'talk':u.idleVariant||'idle');
   const phase=u.walkPhase+=dt*(moving?gaitRate*(gaitMode==='run'?10.5:8.2):1.5);
   if(moving)actor.position.y=SIDEWALK+Math.abs(Math.sin(phase*2))*.022;
   else actor.position.y=THREE.MathUtils.damp(actor.position.y,SIDEWALK,5,dt);
   if(u.human){
    if(visibleRange){
-    playAction(actor,moving?gaitMode:(near?'talk':'idle'),moving?gaitRate:1,dt);
+    playAction(actor,npcAction,moving?gaitRate:1,dt);
     // Advance rig animation at display refresh; no low-rate stepping.
     u.mixer.update(dt);
     if(!u.active)proceduralHumanPose(actor,moving?gaitMode:(near?'talk':'idle'),phase);
