@@ -35,3 +35,8 @@
  #mission{left:30px;right:auto;top:26px;max-width:420px}#minimap{top:auto;bottom:40px;left:36px}
 }
 @media(max-width:760px){#mission{left:10px;right:auto;top:12px;max-width:calc(100vw - 210px)}#minimap{top:80px}#fist{right:8px;top:10px}#fist div{width:60px}#fist svg{width:40px;height:40px}}
+
+#weapon-hud{position:fixed;right:24px;bottom:28px;z-index:3;display:none;min-width:160px;padding:10px 14px;background:#111d;border:1px solid #ffffff35;color:#e9e2d4;letter-spacing:1.4px;font-size:10px;text-align:right;text-shadow:0 2px 6px #000}
+#weapon-hud strong{display:block;font-size:22px;color:#f0c56c;font-variant-numeric:tabular-nums;margin-top:3px}
+#weapon-hud small{display:block;color:#c3c0b6;font-size:8px;margin-top:4px;letter-spacing:.7px}
+@media(max-width:760px){#weapon-hud{right:12px;bottom:160px;min-width:125px;padding:7px 10px}#weapon-hud strong{font-size:18px}}
