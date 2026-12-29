@@ -242,6 +242,39 @@ for(let i=0;i<18;i++){
  cloud.rotation.x=-Math.PI/2.5;world.add(cloud);
 }
 
+// Asuncion heritage and Costanera extension (interpretive game-scale reconstruction).
+const heritageMat=new THREE.MeshStandardMaterial({color:0xcfc2a8,roughness:.92});
+const terracottaMat=new THREE.MeshStandardMaterial({color:0x985a43,roughness:.94});
+const riverMat=new THREE.MeshStandardMaterial({color:0x315e70,roughness:.22,metalness:.12});
+function heritageLandmark(label,x,z,w,h,d,mat,kind='classic'){
+ const g=new THREE.Group();g.position.set(x,0,z);world.add(g);
+ cube(g,0,h/2,0,w,h,d,mat);cube(g,0,h+.18,0,w+.7,.36,d+.7,heritageMat);
+ for(let i=0;i<Math.floor(w/3);i++){const xx=-w/2+1.6+i*3;
+  cube(g,xx,3.2,d/2+.12,1.35,2.4,.16,mats.glass,false);
+  cube(g,xx,4.48,d/2+.2,1.55,.13,.2,heritageMat,false);
+  cube(g,xx,2,d/2+.22,1.6,.12,.3,mats.rust,false);}
+ for(let xx=-w/2+.35;xx<w/2;xx+=w/3)cube(g,xx,h/2,d/2+.16,.22,h-.4,.24,heritageMat);
+ if(kind==='palace'){for(let i=-2;i<=2;i++)cylinder(g,i*2,3.2,d/2+.5,.17,.17,6,heritageMat,12);}
+ if(kind==='pantheon'){const dome=new THREE.Mesh(new THREE.SphereGeometry(w*.22,24,16,0,Math.PI*2,0,Math.PI/2),heritageMat);dome.scale.y=.8;dome.position.set(0,h,d*.05);g.add(dome);}
+ const p=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w*.8,12),.8),signMaterial(label,'#303a37'));p.position.set(0,2.7,d/2+.25);g.add(p);return g;
+}
+heritageLandmark('PALACIO DE LÓPEZ',-42,-34,27,13,12,mats.white,'palace');
+heritageLandmark('PANTEÓN NACIONAL',29,-28,18,11,13,heritageMat,'pantheon');
+heritageLandmark('EL CABILDO',35,39,22,9,12,terracottaMat);
+heritageLandmark('ANTIGUA ESTACIÓN',-36,48,25,8,13,heritageMat);
+// Wide Paraguay River horizon and Costanera promenade, lamps, benches and palms.
+const river=new THREE.Mesh(new THREE.PlaneGeometry(650,110),riverMat);river.rotation.x=-Math.PI/2;river.position.set(0,-.18,-270);world.add(river);
+cube(world,0,.08,-211,650,.22,15,mats.sidewalk,false,true);
+for(let x=-300;x<=300;x+=18){
+ cube(world,x,.32,-217,3.4,.13,.55,heritageMat,false);
+ if(x%36===0){cylinder(world,x,3,-224,.1,.1,5.6,poleMat,8);const lamp=new THREE.Mesh(new THREE.SphereGeometry(.2,12,8),new THREE.MeshBasicMaterial({color:0xffdda0}));lamp.position.set(x,5.9,-224);world.add(lamp);}
+}
+for(let x=-270;x<=270;x+=45){cube(world,x,.42,-194,3.4,.7,.55,mats.rust);
+ const palm=cylinder(world,x+12,3,-224,.22,.28,6,mats.trunk,9);
+ for(let a=0;a<6;a++){const leaf=new THREE.Mesh(new THREE.ConeGeometry(.38,3.5,7),mats.leaf);leaf.position.set(x+12+Math.cos(a)*1.2,6,-224+Math.sin(a)*1.2);leaf.rotation.z=Math.cos(a)*.5;leaf.rotation.x=Math.sin(a)*.5;world.add(leaf);}
+}
+scene.background=new THREE.Color(0x9bb7c4);scene.fog=new THREE.FogExp2(0x9bb7c4,isMobile?.0042:.0031);
+sun.color.setHex(0xffd9b0);sun.intensity=isMobile?2.6:3.1;renderer.toneMappingExposure=1.12;
 // Mission marker at the central plaza
 const marker=new THREE.Group();marker.position.set(15,0,27);world.add(marker);
 const ring=new THREE.Mesh(new THREE.TorusGeometry(1.8,.13,10,36),new THREE.MeshStandardMaterial({color:0xffc52e,emissive:0x805000}));
@@ -251,18 +284,18 @@ beam.position.y=3.5;marker.add(beam);
 
 // Human characters: smooth anatomical forms, procedural textile/skin maps and layered clothing.
 function fabricTexture(base,seed=1){
- const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+ const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');
  x.fillStyle=base;x.fillRect(0,0,128,128);
  let s=seed;const rand=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
- for(let i=0;i<1700;i++){const v=rand();x.fillStyle=v>.5?'#ffffff18':'#00000018';x.fillRect(rand()*128,rand()*128,1+rand()*2,1);}
- for(let i=0;i<128;i+=8){x.fillStyle='#ffffff0a';x.fillRect(0,i,128,1)}
+ for(let i=0;i<10000;i++){const v=rand();x.fillStyle=v>.5?'#ffffff18':'#00000018';x.fillRect(rand()*128,rand()*128,1+rand()*2,1);}
+ for(let i=0;i<512;i+=8){x.fillStyle='#ffffff0a';x.fillRect(0,i,128,1)}
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=maxAniso;return t;
 }
 function cloth(hex,seed){return new THREE.MeshStandardMaterial({map:fabricTexture('#'+hex,seed),roughness:.94})}
 function skinMaterial(tone){
- const c=document.createElement('canvas');c.width=128;c.height=128;const x=c.getContext('2d');
+ const c=document.createElement('canvas');c.width=512;c.height=512;const x=c.getContext('2d');
  x.fillStyle=tone;x.fillRect(0,0,128,128);
- for(let i=0;i<650;i++){x.fillStyle=i%2?'#ffffff0b':'#48291b0c';x.beginPath();x.arc(Math.random()*128,Math.random()*128,Math.random()*1.6,0,Math.PI*2);x.fill()}
+ for(let i=0;i<3500;i++){x.fillStyle=i%2?'#ffffff0b':'#48291b0c';x.beginPath();x.arc(Math.random()*512,Math.random()*512,Math.random()*1.6,0,Math.PI*2);x.fill()}
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
  return new THREE.MeshStandardMaterial({map:t,roughness:.88});
 }
@@ -440,7 +473,7 @@ function update(dt){
  playerAvatar.position.copy(player.pos);playerAvatar.rotation.y=playerAvatar.userData.facingYaw??0;
  const running=move.lengthSq()>0,phase=clock.elapsedTime*(keys.ShiftLeft||keys.ShiftRight?12:8);
  const limbs=playerAvatar.userData.limbs;limbs.legs[0].rotation.x=running?Math.sin(phase)*.58:0;limbs.legs[1].rotation.x=running?-Math.sin(phase)*.58:0;limbs.arms[0].rotation.x=running?-Math.sin(phase)*.42:0;limbs.arms[1].rotation.x=running?Math.sin(phase)*.42:0;
- const camOffset=new THREE.Vector3(Math.sin(player.yaw)*7.2,3.4+player.pitch*2,Math.cos(player.yaw)*7.2);
+ const camOffset=new THREE.Vector3(Math.sin(player.yaw)*6.4,3.0+player.pitch*1.8,Math.cos(player.yaw)*6.4);
  camera.position.copy(player.pos).add(camOffset);camera.lookAt(player.pos.x,player.pos.y+1.45,player.pos.z);
  updateNPCs(dt);
  marker.rotation.y+=dt*.7;ring.material.emissiveIntensity=1+Math.sin(clock.elapsedTime*3)*.5;
