@@ -401,6 +401,16 @@ for(let i=0;i<(isMobile?12:22);i++){
  while(tries<30&&(Math.abs(x%44)<9||Math.abs(z%44)<9||Math.hypot(x,z-52)<11));
  makeNPC({},x,z,i);
 }
+ // Personajes clave ubicados para que la cadena narrativa sea realmente jugable.
+ const placeStoryNPC=(index,x,z)=>{
+  const a=npcActors[index];if(!a)return;
+  a.position.set(x,0,z);a.userData.origin.set(x,0,z);a.userData.target.set(x+2,0,z+1);
+ };
+ placeStoryNPC(0,0,-188);   // vendedor de tereré en el paseo ribereño
+ placeStoryNPC(1,14,16);    // chipera cerca del centro
+ placeStoryNPC(5,-12,18);   // músico de la plaza
+ placeStoryNPC(6,18,40);    // artesana en el entorno histórico
+
 // Historical encounters are respectful, clearly labelled artistic reconstructions, not photoreal likeness claims.
 const flores=makeNPC({name:'José Asunción Flores',role:'Compositor · creador de la guarania',shirt:'292f36',pants:'24272b',hair:1,hat:false,historic:true,prop:'guitar'},-5,23,5);
 const mangore=makeNPC({name:'Agustín Pío Barrios “Mangoré”',role:'Guitarrista y compositor',shirt:'6b4b36',pants:'282b31',hair:2,historic:true,prop:'guitar'},5,23,5);
