@@ -34,10 +34,10 @@ const renderer = new THREE.WebGLRenderer({antialias:!isMobile, powerPreference:'
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(adaptivePixelRatio);
 renderer.shadowMap.enabled = highTier;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = .98;
 renderer.useLegacyLights = false;
 document.body.appendChild(renderer.domElement);
 // Premium post-processing is enabled only on high-tier desktop GPUs.
@@ -59,7 +59,7 @@ new RGBELoader().load('./assets/hdri/kloppenheim_06_puresky_1k.hdr',hdr=>{
 },undefined,error=>console.warn('HDRI opcional no disponible; se mantiene iluminación local.',error));
 
 $('quality').textContent = 'ADAPTIVE';
-const maxAniso = Math.min(4,renderer.capabilities.getMaxAnisotropy());
+const maxAniso = Math.min(8,renderer.capabilities.getMaxAnisotropy());
 
 function proceduralMaps(kind, size=512) {
   const c=document.createElement('canvas'); c.width=c.height=size;
@@ -115,23 +115,26 @@ const mats={
 const pbrTextureLoader=new THREE.TextureLoader();
 function applyPBRSet(material,base,repeatU,repeatV){
  const load=(suffix,configure)=>pbrTextureLoader.load(base+suffix,t=>{
-  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeatU,repeatV);t.anisotropy=maxAniso;configure?.(t);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeatU,repeatV);t.anisotropy=maxAniso;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;configure?.(t);
  });
  load('_Color.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;material.map=t;material.needsUpdate=true;});
- load('_NormalGL.jpg',t=>{material.normalMap=t;material.normalScale.set(.8,.8);material.needsUpdate=true;});
+ load('_NormalGL.jpg',t=>{material.normalMap=t;material.normalScale.set(.58,.58);material.needsUpdate=true;});
  load('_Roughness.jpg',t=>{material.roughnessMap=t;material.roughness=1;material.needsUpdate=true;});
 }
-applyPBRSet(mats.asphalt,'./assets/textures/asphalt/Asphalt033_1K-JPG',1,1);
-applyPBRSet(mats.sidewalk,'./assets/textures/concrete/Concrete046_1K-JPG',1,1);
-applyPBRSet(mats.concrete,'./assets/textures/concrete/Concrete046_1K-JPG',1,1);
+applyPBRSet(mats.asphalt,'./assets/textures/asphalt/Asphalt033_2K-JPG',1,1);
+applyPBRSet(mats.sidewalk,'./assets/textures/concrete/Concrete046_2K-JPG',1,1);
+applyPBRSet(mats.concrete,'./assets/textures/concrete/Concrete046_2K-JPG',1,1);
+applyPBRSet(mats.stucco,'./assets/textures/plaster/Plaster001_2K-JPG',1,1);
+applyPBRSet(mats.brick,'./assets/textures/bricks/Bricks097_2K-JPG',1,1);
 
-scene.add(new THREE.HemisphereLight(0xdceeff,0x63503b,1.75));
-const sun=new THREE.DirectionalLight(0xffd6a0,3.2);
+const hemi=new THREE.HemisphereLight(0xc8d9e8,0x554638,.72);scene.add(hemi);
+scene.environmentIntensity=.72;
+const sun=new THREE.DirectionalLight(0xffe0bd,3.8);
 sun.position.set(-40,45,25);sun.castShadow=highTier;scene.add(sun.target);
-sun.shadow.mapSize.set(highTier?1024:512,highTier?1024:512);
+sun.shadow.mapSize.set(highTier?2048:1024,highTier?2048:1024);
 sun.shadow.camera.left=-38;sun.shadow.camera.right=38;sun.shadow.camera.top=38;sun.shadow.camera.bottom=-38;
 sun.shadow.bias=-.00025;sun.shadow.normalBias=.025;scene.add(sun);
-const fill=new THREE.DirectionalLight(0x9abbd2,.55);fill.position.set(80,35,-80);scene.add(fill);
+const fill=new THREE.DirectionalLight(0x9abbd2,.22);fill.position.set(80,35,-80);scene.add(fill);
 
 const world=new THREE.Group();scene.add(world);
 const boxGeo=new THREE.BoxGeometry(1,1,1);
@@ -223,12 +226,12 @@ function plasterCanvas(seed){
   for(let i=0;i<5;i++){g.fillStyle='rgba(140,105,80,.28)';g.beginPath();g.ellipse(r()*512,r()*512,8+r()*26,5+r()*14,r()*3,0,7);g.fill();}
  },true);
 }
-const facadeMats=facadeColors.map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.92}));
-facadeMats.forEach((material,i)=>{
+const facadeMats=facadeColors.map((color,i)=>{
  const brick=i%4===2;
- material.map=plasterCanvas(i);
- if(brick){material.color.setHex(0xffffff);applyPBRSet(material,'./assets/textures/bricks/Bricks097_1K-JPG',1,1);}
- else pbrTextureLoader.load('./assets/textures/plaster/Plaster001_1K-JPG_NormalGL.jpg',t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;material.normalMap=t;material.needsUpdate=true;});
+ const material=new THREE.MeshStandardMaterial({color:brick?0xffffff:color,roughness:brick?.92:.88});
+ if(brick)applyPBRSet(material,'./assets/textures/bricks/Bricks097_2K-JPG',1,1);
+ else applyPBRSet(material,'./assets/textures/plaster/Plaster001_2K-JPG',1,1);
+ return material;
 });
 const windowMat=mats.glass;
 const balconyMat=new THREE.MeshStandardMaterial({color:0x343b39,metalness:.65,roughness:.6});
@@ -887,7 +890,7 @@ for(let x=-270;x<=270;x+=45){cube(world,x,.42,-194,3.4,.7,.55,mats.rust);
  for(let a=0;a<6;a++){const leaf=new THREE.Mesh(new THREE.ConeGeometry(.38,3.5,7),mats.leaf);leaf.position.set(x+12+Math.cos(a)*1.2,6,-224+Math.sin(a)*1.2);leaf.rotation.z=Math.cos(a)*.5;leaf.rotation.x=Math.sin(a)*.5;world.add(leaf);}
 }
 scene.background=new THREE.Color(0x9bb7c4);scene.fog=new THREE.FogExp2(0x9bb7c4,isMobile?.0042:.0031);
-sun.color.setHex(0xffc98a);sun.intensity=isMobile?2.6:3.1;renderer.toneMappingExposure=1.12;
+sun.color.setHex(0xffdfc2);sun.intensity=isMobile?3.4:4.1;renderer.toneMappingExposure=1.0;
 // Mission marker at the central plaza
 const marker=new THREE.Group();marker.position.set(56,SIDEWALK,10);world.add(marker);
 const ring=new THREE.Mesh(new THREE.TorusGeometry(1.8,.13,10,36),new THREE.MeshStandardMaterial({color:0xffc52e,emissive:0x805000}));
@@ -1540,10 +1543,10 @@ function updateEnvironment(dt){
  skyDome.material.color.copy(white).lerp(skyNight,1-daylight);skyDome.position.copy(camera.position).setY(0);
  sun.target.position.copy(player.pos);
  sun.position.set(player.pos.x-32,12+Math.max(0,Math.sin(sunAngle))*40,player.pos.z+22);
- sun.intensity=.18+daylight*3.4;
- hemi.intensity=.35+daylight*1.0;
- scene.fog.density=isMobile?.004:.003;
- renderer.toneMappingExposure=.8+daylight*.32;
+ sun.intensity=.12+daylight*4.0;
+ hemi.intensity=.28+daylight*.68;
+ scene.fog.density=isMobile?.0018:.00125;
+ renderer.toneMappingExposure=.92+daylight*.12;
  for(const lamp of streetLampLights)lamp.intensity=(1-daylight)*1.8;
 }
 
@@ -1569,7 +1572,8 @@ function drawMinimap(dt){
  mapCtx.fillStyle='#111';mapCtx.beginPath();mapCtx.arc(w-12,cy,9,0,7);mapCtx.fill();mapCtx.fillStyle='#fff';mapCtx.font='bold 11px Arial';mapCtx.textAlign='center';mapCtx.fillText('N',w-12,cy+4);
 }
 
-const playerMoveVelocity=new THREE.Vector3();
+const playerMoveVelocity=new THREE.Vector3(),previousMoveVelocity=new THREE.Vector3(),playerMoveAcceleration=new THREE.Vector3();
+let locomotionPhase=0;
 function update(dt){
  saveTimer+=dt;if(saveTimer>=8){saveTimer=0;saveGameNow();}
  updateEnvironment(dt);updateTraffic(dt);
@@ -1587,8 +1591,11 @@ function update(dt){
  if(keys.KeyW)move.add(f);if(keys.KeyS)move.sub(f);if(keys.KeyD)move.add(r);if(keys.KeyA)move.sub(r);
  if(move.lengthSq())move.normalize();
  const fast=keys.ShiftLeft||keys.ShiftRight;
- const desiredVelocity=move.clone().multiplyScalar(fast?5.2:2.1);
- playerMoveVelocity.lerp(desiredVelocity,1-Math.exp(-(move.lengthSq()?11:15)*dt));
+ const desiredVelocity=move.clone().multiplyScalar(fast?5.0:1.85);
+ const velocityResponse=move.lengthSq()?(fast?7.5:8.5):5.8;
+ playerMoveVelocity.lerp(desiredVelocity,1-Math.exp(-velocityResponse*dt));
+ playerMoveAcceleration.copy(playerMoveVelocity).sub(previousMoveVelocity).multiplyScalar(1/Math.max(dt,.001));
+ previousMoveVelocity.copy(playerMoveVelocity);
  const wall=keys.KeyC?nearestClimbable():null;player.climbing=!!wall;
  if(player.climbing){
   playerMoveVelocity.set(0,0,0);
@@ -1621,17 +1628,25 @@ function update(dt){
  syncPlayerCar(dt,0);
  playerAvatar.position.copy(player.pos);
  const actualSpeed=playerMoveVelocity.length(),running=actualSpeed>.12;
- const locomotion=actualSpeed>3.2?'run':running?'walk':'idle';
- const locomotionRate=running?actualSpeed/(locomotion==='run'?3.8:1.35):1;
+ const locomotion=actualSpeed>3.0?'run':running?'walk':'idle';
+ const locomotionRate=running?THREE.MathUtils.clamp(actualSpeed/(locomotion==='run'?3.25:1.15),.72,1.65):1;
+ if(running)locomotionPhase+=dt*locomotionRate*(locomotion==='run'?10.5:8.2);
+ else locomotionPhase+=dt*1.4;
  if(running&&!player.climbing){
   const targetYaw=Math.atan2(-playerMoveVelocity.x,-playerMoveVelocity.z);
-  playerAvatar.rotation.y=dampAngle(playerAvatar.rotation.y,targetYaw,dt,13);
+  playerAvatar.rotation.y=dampAngle(playerAvatar.rotation.y,targetYaw,dt,9.5);
  }
  else if(player.climbing||player.punchTimer>0)playerAvatar.rotation.y=player.yaw;
+ const leanForward=THREE.MathUtils.clamp(-playerMoveAcceleration.dot(f)*.0018,-.095,.095);
+ const leanSide=THREE.MathUtils.clamp(-playerMoveAcceleration.dot(r)*.0015-playerMoveVelocity.dot(r)*.018,-.11,.11);
+ playerAvatar.rotation.x=THREE.MathUtils.damp(playerAvatar.rotation.x,leanForward,7,dt);
+ playerAvatar.rotation.z=THREE.MathUtils.damp(playerAvatar.rotation.z,leanSide,7,dt);
+ const gait=running?Math.sin(locomotionPhase*2):0;
+ playerAvatar.position.y=player.pos.y+(running?Math.abs(gait)*.025:Math.sin(clock.elapsedTime*1.5)*.006);
  if(playerAvatar.userData.human){
   playAction(playerAvatar,locomotion,locomotionRate,dt);
   playerAvatar.userData.mixer.update(dt);
-  if(!playerAvatar.userData.active)proceduralHumanPose(playerAvatar,locomotion,clock.elapsedTime*locomotionRate*5.5);
+  if(!playerAvatar.userData.active)proceduralHumanPose(playerAvatar,locomotion,locomotionPhase);
   const forward=new THREE.Vector3(0,0,-1).applyQuaternion(playerAvatar.quaternion);
   if(player.punchTimer>0){
    const [upper,fore,hand]=armBones(playerAvatar,'R'),reach=Math.sin((1-player.punchTimer/.4)*Math.PI);
@@ -1642,7 +1657,7 @@ function update(dt){
    aimBone(upper,fore,up);aimBone(fore,hand,up);
   }
  }else{
-  const limbs=playerAvatar.userData.limbs,phase=clock.elapsedTime*locomotionRate*5.5;
+  const limbs=playerAvatar.userData.limbs,phase=locomotionPhase;
   if(limbs){limbs.legs[0].rotation.x=running?Math.sin(phase)*.58:0;limbs.legs[1].rotation.x=running?-Math.sin(phase)*.58:0;
    limbs.arms[0].rotation.x=player.punchTimer>0?-1.65:(running?-Math.sin(phase)*.42:0);limbs.arms[1].rotation.x=running?Math.sin(phase)*.42:0;}
  }
