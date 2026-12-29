@@ -22,3 +22,7 @@
 }
 /* Responsive HUD correction. */
 @media(max-width:760px){#minimap{top:190px;left:12px;width:108px;height:108px}.stats{top:76px;max-width:calc(100vw - 24px);gap:8px}#mission{top:128px;right:12px;max-width:calc(100vw - 150px);min-width:150px;font-size:10px}.brand{max-width:80vw}.brand small{font-size:8px;letter-spacing:1px}}
+/* Desktop layout: objective top-left, round map bottom-left. */
+@media (min-width:761px) and (pointer:fine){
+ .brand{display:none}#mission{left:26px;right:auto;top:24px}#minimap{top:auto;bottom:64px;left:22px}
+}
