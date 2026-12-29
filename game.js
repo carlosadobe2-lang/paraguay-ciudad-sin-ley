@@ -312,7 +312,7 @@ function createDriveableCar(x,z){
  }
  const body=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
   .setTranslation(x,.72,z).setLinearDamping(.16).setAngularDamping(2.2)
-  .lockRotations().setCanSleep(false));
+  .enabledRotations(false,true,false).setCanSleep(false));
  const collider=physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(1.92,.48,.86)
   .setMass(1120).setFriction(.9).setRestitution(.08),body);
  return {root,body,collider,wheels,steer:0};
@@ -340,13 +340,13 @@ function updateVehicle(dt){
  const throttle=(keys.KeyW?1:0)-(keys.KeyS?1:0);
  const steer=(keys.KeyA?1:0)-(keys.KeyD?1:0);
  const acceleration=throttle>0?27:throttle<0?15:0;
- if(acceleration)body.applyImpulse({x:forward.x*acceleration*dt*38,y:0,z:forward.z*acceleration*dt*38},true);
+ if(acceleration)body.applyImpulse({x:forward.x*1120*acceleration*dt,y:0,z:forward.z*1120*acceleration*dt},true);
  if(keys.Space){
   const factor=Math.max(0,1-7*dt);
   body.setLinvel({x:velocity.x*factor,y:velocity.y,z:velocity.z*factor},true);
  }
  const steerStrength=Math.min(speed/5,1)*steer*dt*(throttle<0?-1:1)*2.7;
- if(Math.abs(steerStrength)>.0001)body.applyTorqueImpulse({x:0,y:steerStrength*38,z:0},true);
+ if(Math.abs(steerStrength)>.0001)body.applyTorqueImpulse({x:0,y:steerStrength*1800,z:0},true);
  const maxSpeed=keys.ShiftLeft||keys.ShiftRight?31:22;
  velocity=body.linvel();const planar=Math.hypot(velocity.x,velocity.z);
  if(planar>maxSpeed){const k=maxSpeed/planar;body.setLinvel({x:velocity.x*k,y:velocity.y,z:velocity.z*k},true);}
