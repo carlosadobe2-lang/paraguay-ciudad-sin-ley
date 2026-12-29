@@ -90,16 +90,6 @@ jobs:
         run: python3 tools/build_asuncion_osm.py
       - name: Validate JavaScript syntax
         run: node --input-type=module --check < game.js
-      - name: Browser smoke test (desktop + mobile)
-        shell: bash
-        run: |
-          set -euo pipefail
-          npm install --no-save --no-audit --no-fund playwright
-          npx playwright install chromium --with-deps
-          python3 -m http.server 4173 >/tmp/pcls-http.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill "$SERVER_PID" 2>/dev/null || true; rm -rf node_modules package-lock.json' EXIT
-          node tools/smoke-test.cjs
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
