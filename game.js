@@ -242,31 +242,8 @@ async function loadAsuncionFootprints(){
 }
 loadAsuncionFootprints();
 
-// High-detail CC0 building asset for the immediate playable foreground.
-// The rest of the district remains streamed from the OSM footprint layer.
-streetAssetLoader.load('https://mint.gg/free-3d-models/download/realistic-city-building.glb', gltf => {
- const template = gltf.scene;
- template.traverse(o => {
-  if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}
- });
- const sourceBounds = new THREE.Box3().setFromObject(template);
- const sourceSize = sourceBounds.getSize(new THREE.Vector3());
- const scale = Math.min(12/Math.max(sourceSize.x,sourceSize.z,.001),12/Math.max(sourceSize.y,.001));
- const placements = [[-18,57],[18,57],[-18,101],[18,101]];
- for(let i=0;i<placements.length;i++){
-  const model = template.clone(true);
-  model.scale.setScalar(scale*(i%2?.92:1));
-  const box = new THREE.Box3().setFromObject(model);
-  model.position.set(placements[i][0],-box.min.y,placements[i][1]);
-  model.rotation.y = (i%2)*Math.PI/2;
-  world.add(model);
-  const body = physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(placements[i][0],6,placements[i][1]));
-  physicsWorld.createCollider(RAPIER.ColliderDesc.cuboid(4.8,6,4.8).setFriction(.8),body);
-  buildingGroups.push(model);
- }
- $('toast').textContent='Modelos urbanos PBR cargados';
- $('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2200);
-}, undefined, err => console.warn('Modelos urbanos PBR no disponibles; se conserva la geometría local.',err));
+// External building placeholder removed: keep the authored local facades until a verified
+// compatible architecture pack is bundled. Avoid loading unrelated/unknown remote GLBs.
 
 // Instanced tropical trees, palms and street-side saplings.
 function instancedTrees(count){
@@ -355,25 +332,7 @@ function createDriveableCar(x,z){
 }
 const playerCar=createDriveableCar(5.2,52);
 
-// Real CC0 vehicle model: replaces the temporary box-built car when available.
-// The Rapier body remains the authoritative collision/handling shape.
-streetAssetLoader.load('https://mint.gg/free-3d-models/download/realistic-modern-car.glb', gltf => {
- const visual = gltf.scene;
- visual.traverse(o => {
-  if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}
- });
- const bounds = new THREE.Box3().setFromObject(visual);
- const size = bounds.getSize(new THREE.Vector3());
- const horizontal = Math.max(size.x,size.z,.001);
- visual.scale.setScalar(4.15/horizontal);
- visual.rotation.y = Math.PI;
- const fitted = new THREE.Box3().setFromObject(visual);
- visual.position.y -= fitted.min.y;
- playerCar.root.clear();
- playerCar.root.add(visual);
- playerCar.wheels.length = 0;
-}, undefined, err => console.warn('No se pudo cargar el modelo PBR del vehículo; se conserva el vehículo de respaldo.',err));
-
+// Vehicle stays on its locally authored fallback mesh until a verified car asset is bundled.
 let driving=false;
 function nearestVehicle(){const p=playerCar.body.translation();return Math.hypot(p.x-player.pos.x,p.z-player.pos.z);}
 function enterVehicle(){
@@ -628,6 +587,56 @@ npcActors.forEach(namePlate);
 const playerAvatar=createPerson({name:'Protagonista',role:'Jugador',shirt:'273d4b',pants:'292e35',hair:1});
 world.add(playerAvatar);
 
+// CC0 realistic human GLBs (textures embedded). Static crowd models are used as
+// real human silhouettes while the player prefers a rigged Blender/GLB pack.
+const humanAssetLoader = new GLTFLoader();
+const HUMAN_ASSETS = {
+  casual: 'https://cdn.mint.gg/owned-artifacts/345db537d9511721361ece8f359731975285020afc400473d4a92256a73449f1',
+  woman: 'https://cdn.mint.gg/owned-artifacts/66e2c9b3078ec18a6d13e050da17e2ae2d26496ead6a54cd25b0e6bf119a56bc'
+};
+const humanTemplates = [];
+function attachRealHuman(actor, template, animated=false) {
+  const label=actor.children.find(o=>o.isSprite)||null;
+  for(const child of [...actor.children]) {
+    if(child!==label) actor.remove(child);
+  }
+  const model=template.clone(true);
+  model.traverse(o=>{
+    if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}
+  });
+  const bounds=new THREE.Box3().setFromObject(model);
+  const height=Math.max(bounds.max.y-bounds.min.y,.001);
+  model.scale.setScalar(2.12/height);
+  const fitted=new THREE.Box3().setFromObject(model);
+  model.position.y-=fitted.min.y;
+  model.rotation.y=0;
+  actor.add(model);
+  actor.userData.realisticModel=true;
+  actor.userData.referenceModel=true;
+  actor.userData.referenceRoot=model;
+  if(label)label.position.y=2.7;
+  if(animated && model.animations?.length) {
+    actor.userData.mixer=new THREE.AnimationMixer(model);
+    actor.userData.mixer.clipAction(model.animations[0]).play();
+  }
+}
+function loadHumanTemplate(url) {
+  return new Promise((resolve,reject)=>humanAssetLoader.load(url,g=>resolve(g.scene),undefined,reject));
+}
+Promise.allSettled([loadHumanTemplate(HUMAN_ASSETS.casual),loadHumanTemplate(HUMAN_ASSETS.woman)]).then(results=>{
+  results.forEach((r,i)=>{if(r.status==='fulfilled')humanTemplates[i]=r.value;else console.warn('Modelo humano CC0 no disponible',r.reason)});
+  if(!humanTemplates.some(Boolean)) return;
+  npcActors.forEach((actor,i)=>{
+    const isFemale=['chipera','artesana','vecina'].some(role=>(actor.userData.role||'').toLowerCase().includes(role));
+    const template=humanTemplates[isFemale?1:0]||humanTemplates.find(Boolean);
+    if(template) attachRealHuman(actor,template);
+  });
+  // Player uses the realistic male asset until the supplied Blender rig pack is exported.
+  if(humanTemplates[0]) attachRealHuman(playerAvatar,humanTemplates[0]);
+  $('toast').textContent='Personajes humanos realistas cargados';
+  $('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600);
+}).catch(err=>console.warn('Se conserva el personaje local:',err));
+
 // Optional Blender reference pack. The browser keeps the procedural citizens as a
 // safe fallback until blender/paraguay_reference_pack.glb has actually been exported.
 let referenceTemplate=null;
@@ -680,6 +689,7 @@ function updateNPCs(dt){
   actor.userData.physicsBody?.setNextKinematicTranslation({x:p.x,y:1.0,z:p.z});
   const moving=dist>.8,phase=actor.userData.walkPhase+=dt*(moving?7:1.5);
   const limbs=actor.userData.limbs;
+  if(actor.userData.mixer) actor.userData.mixer.update(dt);
   if(!actor.userData.referenceModel){
    limbs.legs[0].rotation.x=moving?Math.sin(phase)*.48:0;limbs.legs[1].rotation.x=moving?-Math.sin(phase)*.48:0;
    limbs.arms[0].rotation.x=moving?-Math.sin(phase)*.35:Math.sin(phase)*.035;
@@ -788,7 +798,7 @@ function update(dt){
  if(player.climbing){playerBody.setNextKinematicTranslation({x:player.pos.x,y:player.pos.y+.92,z:player.pos.z});physicsWorld.timestep=Math.max(1/120,Math.min(dt,1/30));physicsWorld.step(physicsEvents);}
  playerAvatar.position.copy(player.pos);playerAvatar.rotation.y=player.yaw;
  const running=move.lengthSq()>0,phase=clock.elapsedTime*(keys.ShiftLeft||keys.ShiftRight?12:8);
- const limbs=playerAvatar.userData.limbs;if(!playerAvatar.userData.referenceModel&&limbs){limbs.legs[0].rotation.x=player.climbing?-.25:(running?Math.sin(phase)*.58:0);limbs.legs[1].rotation.x=player.climbing ? .25 :(running?-Math.sin(phase)*.58:0);limbs.arms[0].rotation.x=player.punchTimer>0?-1.65:(player.climbing?-1.15:(running?-Math.sin(phase)*.42:0));limbs.arms[1].rotation.x=player.climbing?-1.15:(running?Math.sin(phase)*.42:0);}player.punchTimer=Math.max(0,player.punchTimer-dt);
+ const limbs=playerAvatar.userData.limbs;if(playerAvatar.userData.mixer)playerAvatar.userData.mixer.update(dt);if(!playerAvatar.userData.referenceModel&&limbs){limbs.legs[0].rotation.x=player.climbing?-.25:(running?Math.sin(phase)*.58:0);limbs.legs[1].rotation.x=player.climbing ? .25 :(running?-Math.sin(phase)*.58:0);limbs.arms[0].rotation.x=player.punchTimer>0?-1.65:(player.climbing?-1.15:(running?-Math.sin(phase)*.42:0));limbs.arms[1].rotation.x=player.climbing?-1.15:(running?Math.sin(phase)*.42:0);}player.punchTimer=Math.max(0,player.punchTimer-dt);
  const camOffset=new THREE.Vector3(Math.sin(player.yaw)*6.4,player.climbing?2.7:3.0+player.pitch*1.8,Math.cos(player.yaw)*6.4);
  camera.position.copy(player.pos).add(camOffset);camera.lookAt(player.pos.x,player.pos.y+1.45,player.pos.z);
  updateNPCs(dt);
