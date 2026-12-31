@@ -23,4 +23,7 @@ jobs:
           grep -q "function updateBuildingStreaming" game.js
           grep -q "updateBuildingStreaming(dt)" game.js
           grep -q "building-sector-" game.js
-          grep -q "Distant pedestrians keep their saved position/state" game.js
+          grep -q "function buildBuildingSector" game.js
+          grep -q "function unloadBuildingSector" game.js
+          grep -q "extraModels" game.js
+          grep -q "medium-distance NPCs update at 5 Hz" game.js
