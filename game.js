@@ -497,6 +497,19 @@ const loadModel=slug=>new Promise(resolve=>modelLoader.load('./assets/models/'+s
  });
  console.info('CC0_BUILDINGS_READY',candidates.length);
 })();
+// Tree visuals are grouped by the same 44 m world sectors as architecture.
+const treeSectors=new Map();
+let treeStreamClock=0;
+function updateTreeStreaming(dt){
+ treeStreamClock+=dt;
+ if(treeStreamClock<.3)return;
+ treeStreamClock=0;
+ const px=player.pos.x,pz=player.pos.z;
+ for(const sector of treeSectors.values()){
+  const dx=sector.center.x-px,dz=sector.center.z-pz;
+  sector.group.visible=dx*dx+dz*dz<190*190;
+ }
+}
 const leafFallback=new THREE.IcosahedronGeometry(1.8,1);
 TREE_TYPES.forEach(async([slug,height],type)=>{
  const spots=treeSpots[type];
@@ -508,14 +521,27 @@ TREE_TYPES.forEach(async([slug,height],type)=>{
   const norm=new THREE.Matrix4().makeScale(k,k,k).multiply(new THREE.Matrix4().makeTranslation(-c.x,-box.min.y,-c.z));
   model.traverse(o=>{if(o.isMesh)parts.push([o.geometry.clone().applyMatrix4(o.matrixWorld).applyMatrix4(norm),o.material]);});
  }else parts.push([new THREE.CylinderGeometry(.18,.27,4.2,7).translate(0,2.1,0),mats.trunk],[leafFallback.clone().translate(0,5.1,0),mats.leaf]);
- const dummy=new THREE.Object3D();
- for(const [geometry,material] of parts){
-  const mesh=new THREE.InstancedMesh(geometry,material,spots.length);
-  spots.forEach(([x,z],i)=>{dummy.position.set(x,SIDEWALK,z);dummy.rotation.y=(i*2.4)%6.28;dummy.scale.setScalar(.88+(i%4)*.08);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
-  mesh.castShadow=highTier;world.add(mesh);
+ const buckets=new Map();
+ for(let i=0;i<spots.length;i++){
+  const [x,z]=spots[i],sx=Math.floor(x/BUILDING_SECTOR_SIZE),sz=Math.floor(z/BUILDING_SECTOR_SIZE),key=sx+','+sz;
+  if(!buckets.has(key))buckets.set(key,{sx,sz,spots:[]});
+  buckets.get(key).spots.push({x,z,index:i});
+ }
+ for(const [key,bucket] of buckets){
+  let sector=treeSectors.get(key);
+  if(!sector){
+   const group=new THREE.Group();
+   const center=new THREE.Vector3((bucket.sx+.5)*BUILDING_SECTOR_SIZE,0,(bucket.sz+.5)*BUILDING_SECTOR_SIZE);
+   sector={group,center};treeSectors.set(key,sector);world.add(group);
+  }
+  const dummy=new THREE.Object3D();
+  for(const [geometry,material] of parts){
+   const mesh=new THREE.InstancedMesh(geometry,material,bucket.spots.length);
+   bucket.spots.forEach(({x,z,index},i)=>{dummy.position.set(x,SIDEWALK,z);dummy.rotation.y=(index*2.4)%6.28;dummy.scale.setScalar(.88+(index%4)*.08);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
+   mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=highTier;mesh.receiveShadow=true;sector.group.add(mesh);
+  }
  }
 });
-
 // CC0 fauna from Mint: neighborhood dogs/cats and pigeons make plazas feel inhabited.
 // Each source GLB is loaded once, normalized to a real-world scale, then cloned sparingly.
 const faunaActors=[];
@@ -1927,7 +1953,7 @@ function update(dt){
 // Read-only hooks used by the automated check (tools/smoke-test.cjs).
 window.__debug={player,playerAvatar,npcActors,trafficCars,parkedCars,buildingGroups,storeEntrances,THREE,skinnedBounds,moveVelocity:playerMoveVelocity,get playerCar(){return playerCar;},get driving(){return driving;},get activeStore(){return activeStore;},get weaponAmmo(){return weaponDefs[equippedWeapon].mag;},get weaponName(){return equippedWeapon;},interact,shoot,enterVehicle,exitVehicle,setPlayerPos(x,z){player.pos.set(x,0,z);playerBody.setTranslation({x,y:.93,z},true);playerAvatar.position.copy(player.pos);}};
 function animate(){
- requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);updateBuildingStreaming(dt);
+ requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);updateBuildingStreaming(dt);updateTreeStreaming(dt);
  frames++;const now=performance.now();if(now-last>1000){
  const currentFps=Math.round(frames*1000/(now-last));$('fps').textContent=currentFps;
  const cap=Math.min(devicePixelRatio,isMobile?.85:1.1);
