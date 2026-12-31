@@ -1186,7 +1186,7 @@ function namePlate(actor){
  ctx.fillStyle='#e3bb69';ctx.font='20px Arial';ctx.fillText(actor.userData.role,256,70);
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
- s.position.set(0,2.65,0);s.scale.set(2.6,.49,1);actor.add(s);return s;
+ s.position.set(0,2.65,0);s.scale.set(2.6,.49,1);actor.add(s);actor.userData.namePlate=s;return s;
 }
 const playerAvatar=createPerson({name:'Protagonista',role:'Jugador',shirt:'273d4b',pants:'292e35',hair:1});
 world.add(playerAvatar);playerAvatar.scale.setScalar(.76);
@@ -1540,7 +1540,7 @@ function updateNPCs(dt){
    actor.rotation.x=THREE.MathUtils.damp(actor.rotation.x,moving?-.035:0,4,stepDt);
   }
   u.physicsBody?.setNextKinematicTranslation({x:p.x,y:SIDEWALK+.87,z:p.z});
-  const label=actor.children.find(o=>o.isSprite);if(label)label.visible=near; // names only up close
+  if(u.namePlate)u.namePlate.visible=near; // cached label: avoid a child scan for every pedestrian on every frame
   const gaitMode=u.panicTimer>0?'run':'walk';
   const gaitRate=moving?THREE.MathUtils.clamp(u.motionSpeed/(gaitMode==='run'?3.8:u.speed>1.1?1.55:1.05),.7,1.4):1;
   const npcAction=moving?(gaitMode==='run'?(u.speed<.95?'run_slow':'run_fast'):(u.walkVariant==='walk'?(u.speed>1.1?'walk_fast':'walk'):u.walkVariant)):(near?'talk':u.idleVariant||'idle');
@@ -1550,8 +1550,15 @@ function updateNPCs(dt){
   if(u.human){
    if(visibleRange){
     playAction(actor,npcAction,moving?gaitRate:1,stepDt);
-    // Advance rig animation at display refresh; no low-rate stepping.
-    u.mixer.update(stepDt);
+    // Keep close rigs smooth while reducing animation-mixer work for mid-distance crowds.
+    // Accumulate elapsed time so throttling never makes clips run slower.
+    const animationStep=playerDistanceSq<144?1/30:1/15;
+    u.animationClock=(u.animationClock||0)+stepDt;
+    if(u.animationClock>=animationStep){
+     const animationDt=Math.min(u.animationClock,.12);
+     u.animationClock=0;
+     u.mixer.update(animationDt);
+    }
     if(!u.active)proceduralHumanPose(actor,moving?gaitMode:(near?'talk':'idle'),phase);
     if(u.basket&&playerDistanceSq<400)holdBasket(actor);
    }
