@@ -372,7 +372,7 @@ function buildBuildingSector(sector){
 function unloadBuildingSector(sector){
  for(const model of sector.extraModels)sector.group.remove(model);
  for(const mesh of sector.meshes){
-  mesh.parent?.remove(mesh);
+  if(mesh.parent===sector.group)sector.group.remove(mesh);
   mesh.geometry.dispose();
  }
  sector.meshes.length=0;
