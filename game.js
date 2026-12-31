@@ -755,7 +755,7 @@ function updateTraffic(dt){
   const distanceSq=dx*dx+dz*dz;
   car.root.visible=distanceSq<260*260;
   // Distant traffic keeps moving on its lane but collision checks and wheel animation run at 5 Hz.
-  let stepDt=stepDt;
+  let stepDt=dt;
   if(distanceSq>145*145){
    car.lodClock=(car.lodClock||0)+stepDt;
    if(car.lodClock<.2){
