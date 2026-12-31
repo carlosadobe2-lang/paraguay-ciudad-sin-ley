@@ -1446,8 +1446,8 @@ function updatePlayerWeaponPose(dt){
   if(!upper||!fore||!hand)return;
   upper.updateWorldMatrix(true,true);fore.updateWorldMatrix(true,true);
   const upperPos=upper.getWorldPosition(new THREE.Vector3()),forePos=fore.getWorldPosition(new THREE.Vector3());
-  aimBone(upper,fore,target.sub(upperPos),weight);
-  aimBone(fore,hand,target.sub(forePos),Math.min(1,weight+.04));
+  aimBone(upper,fore,target.clone().sub(upperPos),weight);
+  aimBone(fore,hand,target.clone().sub(forePos),Math.min(1,weight+.04));
  };
  setArm(ru,rf,rh,rightGrip,player.aiming?.98:.84);
  setArm(lu,lf,lh,leftGrip,player.aiming?.96:.78);
