@@ -1229,7 +1229,7 @@ function attachHuman(actor,gltf,height){
   const d=toe.getWorldPosition(new THREE.Vector3()).sub(foot.getWorldPosition(new THREE.Vector3()));
   // Calibrate each source rig's measured toe direction to the game's -Z forward axis.
   // Preserve the exact angle instead of snapping to 90-degree steps.
-  yaw=Math.atan2(d.x,d.z)+Math.PI;
+  yaw=Math.PI-Math.atan2(d.x,d.z);
  }
  holder.rotation.y=yaw;
  box=skinnedBounds(holder);holder.position.y=-box.min.y;
