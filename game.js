@@ -331,27 +331,21 @@ function optimizeBuildingMeshes(){
    const key=child.material.uuid+'_'+(child.castShadow?1:0)+'_'+(child.receiveShadow?1:0);
    if(!sector.materials.has(key))sector.materials.set(key,{material:child.material,cast:child.castShadow,receive:child.receiveShadow,geometries:[]});
    sector.materials.get(key).geometries.push(child.geometry.clone().applyMatrix4(child.matrixWorld));
+   child.geometry.dispose();
   }
  }
  const proxyMaterial=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:THREE.DoubleSide});
  for(const [key,sector] of batches){
   const group=new THREE.Group();
   group.name='building-sector-'+key;
-  const meshes=[];
-  for(const batch of sector.materials.values()){
-   const geometry=mergeGeometries(batch.geometries,false);
-   geometry.computeBoundingSphere();
-   const mesh=new THREE.Mesh(geometry,batch.material);
-   mesh.castShadow=batch.cast;mesh.receiveShadow=batch.receive;mesh.frustumCulled=true;
-   group.add(mesh);meshes.push(mesh);
-   batch.geometries.forEach(g=>g.dispose());
-  }
   const center=new THREE.Vector3((sector.sx+.5)*BUILDING_SECTOR_SIZE,7,(sector.sz+.5)*BUILDING_SECTOR_SIZE);
   group.userData.sectorCenter=center;
   group.userData.sectorRadius=39;
+  group.visible=false;
   world.add(group);
-  buildingSectors.set(key,{group,center,meshes,active:true});
+  buildingSectors.set(key,{group,center,batches:[...sector.materials.values()],meshes:[],active:false});
  }
+ // Preserve lightweight invisible collision/climbing proxies; visual geometry is built per sector on demand.
  for(const building of buildingGroups){
   const {w,h,d}=building.userData.dimensions;
   building.clear();
@@ -359,29 +353,55 @@ function optimizeBuildingMeshes(){
   building.updateMatrixWorld(true);
  }
 }
+function buildBuildingSector(sector){
+ if(sector.meshes.length)return;
+ for(const batch of sector.batches){
+  const copies=batch.geometries.map(g=>g.clone());
+  const geometry=mergeGeometries(copies,false);
+  copies.forEach(g=>g.dispose());
+  geometry.computeBoundingSphere();
+  const mesh=new THREE.Mesh(geometry,batch.material);
+  mesh.castShadow=batch.cast;mesh.receiveShadow=batch.receive;mesh.frustumCulled=true;
+  sector.group.add(mesh);sector.meshes.push(mesh);
+ }
+}
+function unloadBuildingSector(sector){
+ for(const mesh of sector.meshes){
+  sector.group.remove(mesh);
+  mesh.geometry.dispose();
+ }
+ sector.meshes.length=0;
+}
 function updateBuildingStreaming(dt){
  buildingStreamClock+=dt;
- if(buildingStreamClock<.16)return;
+ if(buildingStreamClock<.12)return;
  buildingStreamClock=0;
  camera.updateMatrixWorld();
  const viewProjection=new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
  const frustum=new THREE.Frustum().setFromProjectionMatrix(viewProjection);
+ const cameraForward=camera.getWorldDirection(new THREE.Vector3());
  const playerX=player.pos.x,playerZ=player.pos.z;
  for(const sector of buildingSectors.values()){
   const dx=sector.center.x-camera.position.x,dz=sector.center.z-camera.position.z;
   const cameraDistanceSq=dx*dx+dz*dz;
   const px=sector.center.x-playerX,pz=sector.center.z-playerZ;
   const playerDistanceSq=px*px+pz*pz;
+  const distance=Math.sqrt(cameraDistanceSq);
   const sphere=new THREE.Sphere(sector.center,sector.group.userData.sectorRadius);
-  // Keep a small safety bubble around the player; render other sectors only when
-  // their bounds intersect the camera frustum and they are within the draw budget.
-  const active=playerDistanceSq<112*112||(cameraDistanceSq<225*225&&frustum.intersectsSphere(sphere));
-  if(active===sector.active)continue;
-  sector.active=active;
-  sector.group.visible=active;
-  // Release GPU vertex/index buffers for inactive sectors. CPU geometry is retained
-  // so Three.js can transparently re-upload it if the player returns to that sector.
-  if(!active)for(const mesh of sector.meshes)mesh.geometry.dispose();
+  const inFrustum=frustum.intersectsSphere(sphere);
+  const forwardDot=(dx*cameraForward.x+dz*cameraForward.z)/Math.max(1,distance);
+  // Predict sectors just ahead of the camera/player so geometry is ready before a quick turn.
+  const predicted=distance<145&&forwardDot>-.18;
+  const keepNearPlayer=playerDistanceSq<92*92;
+  const activate=keepNearPlayer||(distance<225&&(inFrustum||predicted));
+  const deactivate=playerDistanceSq>112*112&&distance>252&&(!inFrustum||distance>275);
+  if(!sector.active&&activate){
+   buildBuildingSector(sector);
+   sector.active=true;sector.group.visible=true;
+  }else if(sector.active&&deactivate){
+   sector.active=false;sector.group.visible=false;
+   unloadBuildingSector(sector);
+  }
  }
 }
 optimizeBuildingMeshes();
@@ -731,6 +751,20 @@ function updateTraffic(dt){
  const own=playerCar.body.translation();obstacles.push({x:own.x,z:own.z,half:2.2});
  for(const c of trafficCars)obstacles.push({x:c.root.position.x,z:c.z,half:c.len/2,car:c});
  for(const car of trafficCars){
+  const dx=car.root.position.x-player.pos.x,dz=car.z-player.pos.z;
+  const distanceSq=dx*dx+dz*dz;
+  car.root.visible=distanceSq<260*260;
+  // Distant traffic keeps moving on its lane but collision checks and wheel animation run at 5 Hz.
+  if(distanceSq>145*145){
+   car.lodClock=(car.lodClock||0)+dt;
+   if(car.lodClock<.2){
+    const nx=car.root.position.x+car.direction*car.current*dt;
+    car.root.position.x=nx>210?-210:nx<-210?210:nx;
+    car.body.setNextKinematicTranslation({x:car.root.position.x,y:car.height/2,z:car.z});
+    continue;
+   }
+   dt=car.lodClock;car.lodClock=0;
+  }
   const x=car.root.position.x;let blocked=false;
   for(const o of obstacles){
    if(o.car===car||Math.abs(o.z-car.z)>car.width/2+.9)continue;
@@ -1431,10 +1465,16 @@ function updateNPCs(dt){
   const dxPlayer=player.pos.x-p.x,dzPlayer=player.pos.z-p.z;
   const playerDistanceSq=dxPlayer*dxPlayer+dzPlayer*dzPlayer;
   const near=playerDistanceSq<6.76,visibleRange=playerDistanceSq<900;
-  // Distant pedestrians keep their saved position/state but stop animation and physics work.
-  if(!visibleRange&&!u.panicTimer&&!u.hitTimer&&!u.dead){actor.visible=false;continue;}
-  actor.visible=true;
-  let moving=false,desiredSpeed=0;
+  const simulationRange=playerDistanceSq<4900;
+  // Far NPCs retain their state; medium-distance NPCs update at 5 Hz instead of every frame.
+  if(!visibleRange&&!u.panicTimer&&!u.hitTimer&&!u.dead){actor.visible=false;}
+  else actor.visible=true;
+  if(!simulationRange&&!u.panicTimer&&!u.hitTimer&&!u.dead)continue;
+  if(playerDistanceSq>900){
+   u.lodClock=(u.lodClock||0)+dt;
+   if(u.lodClock<.2)continue;
+   dt=u.lodClock;u.lodClock=0;
+  }
   if(u.dead){u.deadTimer=(u.deadTimer||0)+dt;actor.rotation.z=THREE.MathUtils.damp(actor.rotation.z,(u.deathTilt||1)*Math.PI*.48,5,dt);actor.position.y=THREE.MathUtils.damp(actor.position.y,.08,5,dt);if(u.deadTimer>12)actor.visible=false;u.physicsBody?.setNextKinematicTranslation({x:p.x,y:.08,z:p.z});continue;}
   if(u.hitTimer>0){u.hitTimer=Math.max(0,u.hitTimer-dt);actor.rotation.z=THREE.MathUtils.damp(actor.rotation.z,(u.knockback?.x||.2)*.08,8,dt);}else actor.rotation.z=THREE.MathUtils.damp(actor.rotation.z,0,5,dt);
   if(u.panicTimer>0){u.panicTimer=Math.max(0,u.panicTimer-dt);let ax=p.x-player.pos.x,az=p.z-player.pos.z,len=Math.max(.001,Math.hypot(ax,az));ax/=len;az/=len;t.set(p.x+ax*20,0,p.z+az*20);u.yawTarget=Math.atan2(-ax,-az);desiredSpeed=3.8;}
@@ -1770,6 +1810,10 @@ function update(dt){
  saveTimer+=dt;if(saveTimer>=8){saveTimer=0;saveGameNow();}
  updateEnvironment(dt);updateTraffic(dt);
  for(const actor of faunaActors){const f=actor.userData.fauna;if(!f)continue;
+  const dx=actor.position.x-player.pos.x,dz=actor.position.z-player.pos.z;
+  const active=dx*dx+dz*dz<42*42;
+  actor.visible=active;
+  if(!active)continue;
   const t=clock.elapsedTime+f.phase;actor.position.y=f.baseY+Math.sin(t*2.1)*.018;
   if(f.kind==='city-pigeon')actor.rotation.y+=Math.sin(t*1.3+f.phase)*.0008;
  }
