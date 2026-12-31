@@ -1414,33 +1414,43 @@ function playerArmChain(side){
          findBone(model,side+' Hand')||findBone(model,prefix+'Hand')];
 }
 function updatePlayerWeaponPose(dt){
- if(!playerAvatar.userData.human)return;
- const u=playerAvatar.userData,basis=u.holder||playerAvatar;
- const forward=new THREE.Vector3(0,0,-1).applyQuaternion(basis.getWorldQuaternion(new THREE.Quaternion()));
- const right=new THREE.Vector3(1,0,0).applyQuaternion(basis.getWorldQuaternion(new THREE.Quaternion()));
- const down=new THREE.Vector3(0,-1,0),up=new THREE.Vector3(0,1,0);
- if(player.aiming){
-  for(const side of ['L','R']){
-   const [upper,fore,hand]=playerArmChain(side);if(!upper||!fore||!hand)continue;
-   const spread=side==='R'?.16:-.16;
-   const armDir=forward.clone().multiplyScalar(.88).add(down.clone().multiplyScalar(.34)).addScaledVector(right,spread).normalize();
-   const foreDir=forward.clone().multiplyScalar(.94).add(down.clone().multiplyScalar(.08)).addScaledVector(right,spread*.35).normalize();
-   aimBone(upper,fore,armDir,.94);aimBone(fore,hand,foreDir,.96);
-  }
- }
- if(weaponRoot){
-  const recoil=weaponRoot.userData.recoil||0;
-  weaponRoot.position.z=THREE.MathUtils.damp(weaponRoot.position.z,-.38+recoil*.16,22,dt);
-  weaponRoot.rotation.x=THREE.MathUtils.damp(weaponRoot.rotation.x,recoil*.22,24,dt);
-  weaponRoot.userData.recoil=Math.max(0,recoil-dt*5.5);
-  if(player.aiming){
-   weaponRoot.position.x=THREE.MathUtils.damp(weaponRoot.position.x,.23,12,dt);
-   weaponRoot.position.y=THREE.MathUtils.damp(weaponRoot.position.y,1.39,12,dt);
-  }else{
-   weaponRoot.position.x=THREE.MathUtils.damp(weaponRoot.position.x,.29,10,dt);
-   weaponRoot.position.y=THREE.MathUtils.damp(weaponRoot.position.y,1.34,10,dt);
-  }
- }
+ if(!playerAvatar.userData.human||!weaponRoot)return;
+ const holder=playerAvatar.userData.holder||playerAvatar;
+ // Keep the weapon aligned to the character's local forward axis, at the hands,
+ // rather than floating in front of the torso as a camera-space prop.
+ const targetX=player.aiming?.205:.255;
+ const targetY=player.aiming?1.43:1.23;
+ const targetZ=player.aiming?-.43:-.32;
+ const recoil=weaponRoot.userData.recoil||0;
+ weaponRoot.position.x=THREE.MathUtils.damp(weaponRoot.position.x,targetX,18,dt);
+ weaponRoot.position.y=THREE.MathUtils.damp(weaponRoot.position.y,targetY,18,dt);
+ weaponRoot.position.z=THREE.MathUtils.damp(weaponRoot.position.z,targetZ+recoil*.12,22,dt);
+ weaponRoot.rotation.x=THREE.MathUtils.damp(weaponRoot.rotation.x,recoil*.16,24,dt);
+ weaponRoot.rotation.y=THREE.MathUtils.damp(weaponRoot.rotation.y,0,18,dt);
+ weaponRoot.userData.recoil=Math.max(0,recoil-dt*6.5);
+ holder.updateWorldMatrix(true,true);
+ weaponRoot.updateWorldMatrix(true,true);
+ const weaponWorld=weaponRoot.getWorldPosition(new THREE.Vector3());
+ const weaponQ=weaponRoot.getWorldQuaternion(new THREE.Quaternion());
+ const right=new THREE.Vector3(1,0,0).applyQuaternion(weaponQ);
+ const down=new THREE.Vector3(0,-1,0).applyQuaternion(weaponQ);
+ const forward=new THREE.Vector3(0,0,-1).applyQuaternion(weaponQ);
+ // Right hand closes around the pistol grip / trigger area.
+ const rightGrip=weaponWorld.clone().addScaledVector(down,.135).addScaledVector(forward,.015);
+ // Long guns use the forward handguard; pistols keep the support hand tucked near the chest.
+ const leftGrip=equippedWeapon==='pistol'
+  ?weaponWorld.clone().addScaledVector(right,-.19).addScaledVector(down,.04).addScaledVector(forward,.03)
+  :weaponWorld.clone().addScaledVector(right,-.015).addScaledVector(down,.015).addScaledVector(forward,.36);
+ const [ru,rf,rh]=playerArmChain('R'),[lu,lf,lh]=playerArmChain('L');
+ const setArm=(upper,fore,hand,target,weight)=>{
+  if(!upper||!fore||!hand)return;
+  upper.updateWorldMatrix(true,true);fore.updateWorldMatrix(true,true);
+  const upperPos=upper.getWorldPosition(new THREE.Vector3()),forePos=fore.getWorldPosition(new THREE.Vector3());
+  aimBone(upper,fore,target.sub(upperPos),weight);
+  aimBone(fore,hand,target.sub(forePos),Math.min(1,weight+.04));
+ };
+ setArm(ru,rf,rh,rightGrip,player.aiming?.98:.84);
+ setArm(lu,lf,lh,leftGrip,player.aiming?.96:.78);
 }
 function holdBasket(actor){
  if(!actor.userData.human)return;
