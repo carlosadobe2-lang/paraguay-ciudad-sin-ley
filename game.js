@@ -1958,7 +1958,7 @@ function update(dt){
  if(!lomiteriaDone&&player.pos.distanceTo(marker.position)<3){toast('Llegaste a la lomitería. Ahora buscá a la chipera.');setStoryObjective();}
 }
 // Read-only hooks used by the automated check (tools/smoke-test.cjs).
-window.__debug={player,playerAvatar,npcActors,trafficCars,parkedCars,buildingGroups,storeEntrances,THREE,skinnedBounds,moveVelocity:playerMoveVelocity,get playerCar(){return playerCar;},get driving(){return driving;},get activeStore(){return activeStore;},get weaponAmmo(){return weaponDefs[equippedWeapon].mag;},get weaponName(){return equippedWeapon;},interact,shoot,enterVehicle,exitVehicle,setPlayerPos(x,z){player.pos.set(x,0,z);playerBody.setTranslation({x,y:.93,z},true);playerAvatar.position.copy(player.pos);}};
+window.__debug={player,playerAvatar,npcActors,trafficCars,parkedCars,buildingGroups,treeSectors,storeEntrances,renderer,scene,THREE,skinnedBounds,moveVelocity:playerMoveVelocity,get playerCar(){return playerCar;},get driving(){return driving;},get activeStore(){return activeStore;},get weaponAmmo(){return weaponDefs[equippedWeapon].mag;},get weaponName(){return equippedWeapon;},interact,shoot,enterVehicle,exitVehicle,setPlayerPos(x,z){player.pos.set(x,0,z);playerBody.setTranslation({x,y:.93,z},true);playerAvatar.position.copy(player.pos);}};
 function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);updateBuildingStreaming(dt);updateTreeStreaming(dt);
  frames++;const now=performance.now();if(now-last>1000){
