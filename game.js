@@ -1486,14 +1486,29 @@ function equipWeapon(name){if(!weaponDefs[name])return;weaponReloadTimer=0;weapo
 function initPlayerWeapons(){if(weaponRoot)weaponRoot.parent?.remove(weaponRoot);weaponRoot=new THREE.Group();weaponRoot.position.set(.29,1.34,-.38);(playerAvatar.userData.holder||playerAvatar).add(weaponRoot);equipWeapon(equippedWeapon);}
 function reloadWeapon(){const w=weaponDefs[equippedWeapon],needed=w.capacity-w.mag;if(weaponReloadTimer>0||needed<=0||w.reserve<=0){toast('No necesitás recargar.');return;}weaponReloadName=equippedWeapon;weaponReloadTimer=equippedWeapon==='shotgun'?1.65:equippedWeapon==='rifle'||equippedWeapon==='smg'?1.45:1.2;toast('Recargando '+w.label.toLowerCase()+'…');}
 function shoot(){
- if(driving||weaponCooldown>0||weaponReloadTimer>0)return;const w=weaponDefs[equippedWeapon];if(w.mag<=0){toast('Sin munición. Presioná R para recargar.');return;}
+ if(driving||player.dodgeTimer>0||weaponCooldown>0||weaponReloadTimer>0)return;const w=weaponDefs[equippedWeapon];if(w.mag<=0){toast('Sin munición. Presioná R para recargar.');return;}
  w.mag--;weaponCooldown=w.cooldown;updateWeaponHUD();if(muzzleFlash){muzzleFlash.visible=true;muzzleFlashTimer=.055;}if(weaponRoot)weaponRoot.userData.recoil=Math.min(1,(weaponRoot.userData.recoil||0)+.72);
- const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(0,0),camera);ray.far=w.range;
- const people=policeOfficer?[...npcActors,policeOfficer]:npcActors;const hits=ray.intersectObjects(people,true);const hit=hits[0]||null;
- const direction=ray.ray.direction.clone(),start=ray.ray.origin.clone(),end=hit?hit.point.clone():start.clone().addScaledVector(direction,w.range);
- const tracer=new THREE.Line(new THREE.BufferGeometry().setFromPoints([start,end]),new THREE.LineBasicMaterial({color:0xffd58a,transparent:true,opacity:.9}));scene.add(tracer);bulletTracers.push({line:tracer,time:.075});
- if(hit){let actor=hit.object;while(actor&&!people.includes(actor))actor=actor.parent;if(actor){const u=actor.userData;u.health=(u.health??100)-w.damage;u.hitTimer=.5;u.panicTimer=Math.max(u.panicTimer||0,7);u.fleeReason='gunfire';u.knockback=direction.clone().multiplyScalar(2.2);if(u.health<=0){u.dead=true;u.deadTimer=0;u.deathTilt=direction.x>=0?-1:1;raiseWanted(3);toast('NPC abatido. La policía fue alertada.');}else{raiseWanted(actor===policeOfficer?3:1);toast(actor===policeOfficer?'Impactaste a un agente.':'El peatón recibió un disparo y está huyendo.');}}}
- else if(npcActors.some(n=>Math.hypot(n.position.x-player.pos.x,n.position.z-player.pos.z)<32))raiseWanted(1);
+ const people=policeOfficer?[...npcActors,policeOfficer]:npcActors,origin=new THREE.Vector3(),direction=new THREE.Vector3();camera.getWorldPosition(origin);
+ const pellets=equippedWeapon==='shotgun'?7:1,spread=player.aiming?.0035:equippedWeapon==='pistol'?.012:equippedWeapon==='smg'?.025:.018;let firstEnd=null,confirmed=false;
+ for(let pellet=0;pellet<pellets;pellet++){
+  const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((Math.random()-.5)*spread,(Math.random()-.5)*spread),camera);ray.far=w.range;direction.copy(ray.ray.direction);
+  const hit=ray.intersectObjects(people,true)[0]||null;if(pellet===0)firstEnd=hit?hit.point.clone():origin.clone().addScaledVector(direction,w.range);
+  if(!hit)continue;let actor=hit.object;while(actor&&!people.includes(actor))actor=actor.parent;if(!actor)continue;
+  const u=actor.userData;if(u.dead)continue;u.health=(u.health??100)-w.damage/pellets*(equippedWeapon==='shotgun'?1.35:1);u.hitTimer=.55;u.panicTimer=Math.max(u.panicTimer||0,8);u.fleeReason='gunfire';u.knockback=direction.clone().multiplyScalar(2.6);u.yawTarget=Math.atan2(-direction.x,-direction.z);confirmed=true;
+  if(u.health<=0){u.dead=true;u.deadTimer=0;u.deathTilt=direction.x>=0?-1:1;u.panicTimer=0;raiseWanted(3);toast('Peatón abatido. La policía fue alertada.');}
+  else{raiseWanted(actor===policeOfficer?3:1);if(!u.hitNotice){u.hitNotice=true;toast(actor===policeOfficer?'Impactaste a un agente.':'El peatón recibió un impacto y huye.');}}
+ }
+ const end=firstEnd||origin.clone().addScaledVector(camera.getWorldDirection(new THREE.Vector3()),w.range);
+ const tracer=new THREE.Line(new THREE.BufferGeometry().setFromPoints([origin,end]),new THREE.LineBasicMaterial({color:0xffd58a,transparent:true,opacity:.9}));scene.add(tracer);bulletTracers.push({line:tracer,time:.075});
+ // Gunshots are heard by nearby pedestrians; witnesses scatter even when nobody is hit.
+ for(const npc of npcActors){const d=Math.hypot(npc.position.x-player.pos.x,npc.position.z-player.pos.z);if(d<48&&!npc.userData.dead){npc.userData.panicTimer=Math.max(npc.userData.panicTimer||0,5+Math.random()*3);npc.userData.fleeReason='gunfire';}}
+ if(!confirmed&&npcActors.some(n=>Math.hypot(n.position.x-player.pos.x,n.position.z-player.pos.z)<38))raiseWanted(1);
+}
+function dodge(){
+ if(driving||player.dodgeCooldown>0||player.dodgeTimer>0||player.climbing)return;
+ const forward=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),right=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));
+ const dir=new THREE.Vector3();if(keys.KeyW)dir.add(forward);if(keys.KeyS)dir.sub(forward);if(keys.KeyD)dir.add(right);if(keys.KeyA)dir.sub(right);if(!dir.lengthSq())dir.copy(forward);dir.normalize();
+ player.dodgeDirection.copy(dir);player.dodgeTimer=.42;player.dodgeCooldown=1.05;player.hitInvulnerability=.48;player.aiming=false;player.crouching=false;player.stamina=Math.max(0,player.stamina-12);playerAvatar.rotation.y=player.yaw;
 }
 
 function dampAngle(current,target,dt,response=9){
@@ -1625,7 +1640,7 @@ function updatePolice(dt){
   if(limbs&&!policeOfficer.userData.human){limbs.legs[0].rotation.x=Math.sin(phase)*.5;limbs.legs[1].rotation.x=-Math.sin(phase)*.5;limbs.arms[0].rotation.x=-Math.sin(phase)*.3;limbs.arms[1].rotation.x=Math.sin(phase)*.3;}
  } else if(policeHitCooldown<=0){
   if(policeOfficer.userData.human)playAction(policeOfficer,'idle');
-  playerHealth=Math.max(0,playerHealth-(7+wantedLevel*2));policeHitCooldown=1.25;
+  if(player.hitInvulnerability<=0)playerHealth=Math.max(0,playerHealth-(7+wantedLevel*2));policeHitCooldown=1.25;
   toast('La policía te alcanzó. Alejate para escapar.');
   updatePlayerHUD();
  }
@@ -1674,7 +1689,7 @@ function talkToNPC(){
 }
 // Player / input / movement
 const SPAWN=new THREE.Vector3(12,0,0);
-const player={pos:SPAWN.clone(),yaw:-Math.PI/2,pitch:0,vel:new THREE.Vector3(),grounded:true,aiming:false,crouching:false,stamina:100};
+const player={pos:SPAWN.clone(),yaw:-Math.PI/2,pitch:0,vel:new THREE.Vector3(),grounded:true,aiming:false,crouching:false,stamina:100,dodgeTimer:0,dodgeCooldown:0,dodgeDirection:new THREE.Vector3(),hitInvulnerability:0};
 playerAvatar.position.copy(player.pos);
 const playerBody=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.pos.x,.92,player.pos.z));
 const playerCollider=physicsWorld.createCollider(RAPIER.ColliderDesc.capsule(.6,.3).setFriction(.0).setRestitution(0),playerBody);
@@ -1712,7 +1727,7 @@ characterController.enableAutostep(.35,.2,true);
 characterController.enableSnapToGround(.18);
 camera.position.set(8.5,2.4,.55);camera.lookAt(12,1.5,.55);
 const keys={};let locked=false;player.climbing=false;player.punchTimer=0;
-addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();keys[e.code]=true;if(e.code==='KeyE')interact();if(e.code==='KeyF')punch();if(e.code==='KeyG')shoot();if(e.code==='KeyR')reloadWeapon();if(e.code==='KeyX')player.crouching=!player.crouching;if(e.code==='Digit1')equipWeapon('pistol');if(e.code==='Digit2')equipWeapon('smg');if(e.code==='Digit3')equipWeapon('shotgun');if(e.code==='Digit4')equipWeapon('rifle')});
+addEventListener('keydown',e=>{if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();keys[e.code]=true;if(e.code==='KeyE')interact();if(e.code==='KeyF')punch();if(e.code==='KeyG')shoot();if(e.code==='KeyR')reloadWeapon();if(e.code==='KeyX')player.crouching=!player.crouching;if(e.code==='KeyV'&&!e.repeat)dodge();if(e.code==='Digit1')equipWeapon('pistol');if(e.code==='Digit2')equipWeapon('smg');if(e.code==='Digit3')equipWeapon('shotgun');if(e.code==='Digit4')equipWeapon('rifle')});
 document.querySelectorAll('#touch-controls [data-code]').forEach(button=>{
  const code=button.dataset.code;
  const release=()=>{keys[code]=false;button.classList.remove('pressed')};
@@ -1868,7 +1883,7 @@ function update(dt){
   if(f.kind==='city-pigeon')actor.rotation.y+=Math.sin(t*1.3+f.phase)*.0008;
  }
  hudRefresh+=dt;if(hudRefresh>.2){hudRefresh=0;updatePlayerHUD();}
- weaponCooldown=Math.max(0,weaponCooldown-dt);if(weaponReloadTimer>0){weaponReloadTimer=Math.max(0,weaponReloadTimer-dt);if(weaponReloadTimer===0&&weaponReloadName){const rw=weaponDefs[weaponReloadName],amount=Math.min(rw.capacity-rw.mag,rw.reserve);rw.mag+=amount;rw.reserve-=amount;weaponReloadName=null;updateWeaponHUD();toast('Cargador listo.');}}if(muzzleFlashTimer>0){muzzleFlashTimer-=dt;if(muzzleFlashTimer<=0&&muzzleFlash)muzzleFlash.visible=false;}
+ weaponCooldown=Math.max(0,weaponCooldown-dt);player.dodgeCooldown=Math.max(0,player.dodgeCooldown-dt);player.hitInvulnerability=Math.max(0,player.hitInvulnerability-dt);if(player.dodgeTimer>0)player.dodgeTimer=Math.max(0,player.dodgeTimer-dt);if(weaponReloadTimer>0){weaponReloadTimer=Math.max(0,weaponReloadTimer-dt);if(weaponReloadTimer===0&&weaponReloadName){const rw=weaponDefs[weaponReloadName],amount=Math.min(rw.capacity-rw.mag,rw.reserve);rw.mag+=amount;rw.reserve-=amount;weaponReloadName=null;updateWeaponHUD();toast('Cargador listo.');}}if(muzzleFlashTimer>0){muzzleFlashTimer-=dt;if(muzzleFlashTimer<=0&&muzzleFlash)muzzleFlash.visible=false;}
  for(let i=bulletTracers.length-1;i>=0;i--){const tracer=bulletTracers[i];tracer.time-=dt;tracer.line.material.opacity=Math.max(0,tracer.time/.075);if(tracer.time<=0){scene.remove(tracer.line);tracer.line.geometry.dispose();tracer.line.material.dispose();bulletTracers.splice(i,1);}}
  if(driving){updateVehicle(dt);updateNPCs(dt);updatePolice(dt);drawMinimap(dt);return;}
  const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
@@ -1882,7 +1897,7 @@ function update(dt){
  const moveSpeed=player.crouching?1.05:player.aiming?1.35:fast?5.15:2.05;
  const desiredVelocity=move.clone().multiplyScalar(moveSpeed);
  const velocityResponse=move.lengthSq()?(fast?8.5:player.crouching?7:9.2):6.4;
- playerMoveVelocity.lerp(desiredVelocity,1-Math.exp(-velocityResponse*dt));
+ if(player.dodgeTimer>0){playerMoveVelocity.copy(player.dodgeDirection).multiplyScalar(8.2*(.72+.28*player.dodgeTimer/.42));}else playerMoveVelocity.lerp(desiredVelocity,1-Math.exp(-velocityResponse*dt));
  playerMoveAcceleration.copy(playerMoveVelocity).sub(previousMoveVelocity).multiplyScalar(1/Math.max(dt,.001));
  previousMoveVelocity.copy(playerMoveVelocity);
  const wall=keys.KeyC?nearestClimbable():null;player.climbing=!!wall;
@@ -1918,7 +1933,7 @@ function update(dt){
  playerAvatar.position.copy(player.pos);
  const actualSpeed=playerMoveVelocity.length(),running=actualSpeed>.12;
  const locomotion=actualSpeed>3.0?'run':running?'walk':'idle';
- const playerAction=player.crouching?(running?'walk_slow':'crouch_idle'):actualSpeed>3.0?'run_fast':actualSpeed>1.35?'walk_fast':running?'walk':'idle_breathe';
+ const playerAction=player.dodgeTimer>0?'roll':player.crouching?(running?'walk_slow':'crouch_idle'):actualSpeed>3.0?'run_fast':actualSpeed>1.35?'walk_fast':running?'walk':'idle_breathe';
  const locomotionRate=running?THREE.MathUtils.clamp(actualSpeed/(playerAction==='run_fast'?5.15:playerAction==='walk_fast'?2.05:1.15),.78,1.28):1;
  if(running)locomotionPhase+=dt*locomotionRate*(locomotion==='run'?10.5:8.2);
  else locomotionPhase+=dt*1.4;
@@ -1964,7 +1979,7 @@ function update(dt){
  if(!lomiteriaDone&&player.pos.distanceTo(marker.position)<3){toast('Llegaste a la lomitería. Ahora buscá a la chipera.');setStoryObjective();}
 }
 // Read-only hooks used by the automated check (tools/smoke-test.cjs).
-window.__debug={player,playerAvatar,npcActors,trafficCars,parkedCars,buildingGroups,treeSectors,storeEntrances,renderer,scene,THREE,skinnedBounds,moveVelocity:playerMoveVelocity,get playerCar(){return playerCar;},get driving(){return driving;},get activeStore(){return activeStore;},get weaponAmmo(){return weaponDefs[equippedWeapon].mag;},get weaponName(){return equippedWeapon;},interact,shoot,enterVehicle,exitVehicle,setPlayerPos(x,z){player.pos.set(x,0,z);playerBody.setTranslation({x,y:.93,z},true);playerAvatar.position.copy(player.pos);}};
+window.__debug={player,playerAvatar,npcActors,trafficCars,parkedCars,buildingGroups,treeSectors,storeEntrances,renderer,scene,THREE,skinnedBounds,moveVelocity:playerMoveVelocity,get playerCar(){return playerCar;},get driving(){return driving;},get activeStore(){return activeStore;},get weaponAmmo(){return weaponDefs[equippedWeapon].mag;},get weaponName(){return equippedWeapon;},interact,shoot,dodge,enterVehicle,exitVehicle,setPlayerPos(x,z){player.pos.set(x,0,z);playerBody.setTranslation({x,y:.93,z},true);playerAvatar.position.copy(player.pos);}};
 function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);updateBuildingStreaming(dt);updateTreeStreaming(dt);
  frames++;const now=performance.now();if(now-last>1000){
