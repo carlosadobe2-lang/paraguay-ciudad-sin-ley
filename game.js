@@ -1933,7 +1933,7 @@ function update(dt){
  playerAvatar.position.copy(player.pos);
  const actualSpeed=playerMoveVelocity.length(),running=actualSpeed>.12;
  const locomotion=actualSpeed>3.0?'run':running?'walk':'idle';
- const playerAction=player.dodgeTimer>0?'roll':player.crouching?(running?'walk_slow':'crouch_idle'):actualSpeed>3.0?'run_fast':actualSpeed>1.35?'walk_fast':running?'walk':'idle_breathe';
+ const playerAction=player.dodgeTimer>0?'run_fast':player.crouching?(running?'walk_slow':'crouch_idle'):actualSpeed>3.0?'run_fast':actualSpeed>1.35?'walk_fast':running?'walk':'idle_breathe';
  const locomotionRate=running?THREE.MathUtils.clamp(actualSpeed/(playerAction==='run_fast'?5.15:playerAction==='walk_fast'?2.05:1.15),.78,1.28):1;
  if(running)locomotionPhase+=dt*locomotionRate*(locomotion==='run'?10.5:8.2);
  else locomotionPhase+=dt*1.4;
