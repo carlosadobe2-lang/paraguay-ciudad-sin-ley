@@ -1555,7 +1555,7 @@ function updateNPCs(dt){
     const animationStep=playerDistanceSq<144?1/30:1/15;
     u.animationClock=(u.animationClock||0)+stepDt;
     if(u.animationClock>=animationStep){
-     const animationDt=Math.min(u.animationClock,.12);
+     const animationDt=u.animationClock;
      u.animationClock=0;
      u.mixer.update(animationDt);
     }
