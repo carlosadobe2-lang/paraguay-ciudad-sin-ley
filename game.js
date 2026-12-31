@@ -1522,6 +1522,9 @@ function updateNPCs(dt){
   const playerDistanceSq=dxPlayer*dxPlayer+dzPlayer*dzPlayer;
   const near=playerDistanceSq<6.76,visibleRange=playerDistanceSq<900;
   const simulationRange=playerDistanceSq<4900;
+  // Pedestrians notice a weapon being deliberately aimed at close range; crouching lowers the detection radius.
+  const threatRange=player.crouching?4.2:10;
+  if(player.aiming&&playerDistanceSq<threatRange*threatRange&&!u.dead){u.threatTimer=(u.threatTimer||0)+dt;if(u.threatTimer>.55&&!u.threatened){u.threatened=true;u.panicTimer=Math.max(u.panicTimer||0,6);u.fleeReason='weapon-threat';raiseWanted(1);}}else{u.threatTimer=Math.max(0,(u.threatTimer||0)-dt*1.8);if(u.threatTimer===0)u.threatened=false;}
   // Far NPCs retain their state; medium-distance NPCs update at 5 Hz instead of every frame.
   if(!visibleRange&&!u.panicTimer&&!u.hitTimer&&!u.dead){actor.visible=false;}
   else actor.visible=true;
