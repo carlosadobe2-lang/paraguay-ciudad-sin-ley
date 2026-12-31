@@ -1483,7 +1483,7 @@ function updateNPCs(dt){
   if(!visibleRange&&!u.panicTimer&&!u.hitTimer&&!u.dead){actor.visible=false;}
   else actor.visible=true;
   if(!simulationRange&&!u.panicTimer&&!u.hitTimer&&!u.dead)continue;
-  let stepDt=stepDt;
+  let stepDt=dt;
   if(playerDistanceSq>900){
    u.lodClock=(u.lodClock||0)+stepDt;
    if(u.lodClock<.2)continue;
