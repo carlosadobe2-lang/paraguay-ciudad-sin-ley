@@ -1456,7 +1456,7 @@ function holdBasket(actor){
 
 let nearbyNPC=null;
 const weaponDefs={pistol:{label:'PISTOLA',capacity:12,damage:42,cooldown:.28,range:70,mag:12,reserve:72},smg:{label:'SUBFUSIL',capacity:30,damage:19,cooldown:.085,range:65,mag:30,reserve:150},shotgun:{label:'ESCOPETA',capacity:6,damage:28,cooldown:.72,range:28,mag:6,reserve:36},rifle:{label:'RIFLE',capacity:30,damage:38,cooldown:.14,range:110,mag:30,reserve:120}};
-let equippedWeapon='pistol',weaponCooldown=0,weaponRoot=null,muzzleFlash=null,muzzleFlashTimer=0;
+let equippedWeapon='pistol',weaponCooldown=0,weaponRoot=null,muzzleFlash=null,muzzleFlashTimer=0,weaponReloadTimer=0,weaponReloadName=null;
 const bulletTracers=[];
 function updateWeaponHUD(){const w=weaponDefs[equippedWeapon],hud=$('weapon-hud');if(!hud)return;hud.style.display='block';$('weapon-name').textContent=w.label;$('weapon-ammo').textContent=w.mag+' / '+w.reserve;}
 function weaponPart(parent,geo,material,pos,rot){const m=new THREE.Mesh(geo,material);m.position.set(...pos);if(rot)m.rotation.set(...rot);m.castShadow=false;m.receiveShadow=false;parent.add(m);return m;}
@@ -1482,11 +1482,11 @@ function buildWeaponModel(name){
  const guard=new THREE.Mesh(new THREE.TorusGeometry(.055,.009,5,12,Math.PI),steel);guard.rotation.x=Math.PI/2;guard.position.set(0,-.12,-.05);g.add(guard);
  return {group:g,barrel};
 }
-function equipWeapon(name){if(!weaponDefs[name])return;equippedWeapon=name;if(weaponRoot){weaponRoot.clear();const built=buildWeaponModel(name);weaponRoot.add(built.group);muzzleFlash=new THREE.Mesh(new THREE.SphereGeometry(.075,8,6),new THREE.MeshBasicMaterial({color:0xffd37b}));muzzleFlash.position.set(0,.015,-.39-built.barrel);muzzleFlash.visible=false;weaponRoot.add(muzzleFlash);}updateWeaponHUD();}
+function equipWeapon(name){if(!weaponDefs[name])return;weaponReloadTimer=0;weaponReloadName=null;equippedWeapon=name;if(weaponRoot){weaponRoot.clear();const built=buildWeaponModel(name);weaponRoot.add(built.group);muzzleFlash=new THREE.Mesh(new THREE.SphereGeometry(.075,8,6),new THREE.MeshBasicMaterial({color:0xffd37b}));muzzleFlash.position.set(0,.015,-.39-built.barrel);muzzleFlash.visible=false;weaponRoot.add(muzzleFlash);}updateWeaponHUD();}
 function initPlayerWeapons(){if(weaponRoot)weaponRoot.parent?.remove(weaponRoot);weaponRoot=new THREE.Group();weaponRoot.position.set(.29,1.34,-.38);(playerAvatar.userData.holder||playerAvatar).add(weaponRoot);equipWeapon(equippedWeapon);}
-function reloadWeapon(){const w=weaponDefs[equippedWeapon],needed=w.capacity-w.mag;if(needed<=0||w.reserve<=0){toast('No necesitás recargar.');return;}const amount=Math.min(needed,w.reserve);w.mag+=amount;w.reserve-=amount;updateWeaponHUD();toast('Recargaste '+w.label.toLowerCase()+'.');}
+function reloadWeapon(){const w=weaponDefs[equippedWeapon],needed=w.capacity-w.mag;if(weaponReloadTimer>0||needed<=0||w.reserve<=0){toast('No necesitás recargar.');return;}weaponReloadName=equippedWeapon;weaponReloadTimer=equippedWeapon==='shotgun'?1.65:equippedWeapon==='rifle'||equippedWeapon==='smg'?1.45:1.2;toast('Recargando '+w.label.toLowerCase()+'…');}
 function shoot(){
- if(driving||weaponCooldown>0)return;const w=weaponDefs[equippedWeapon];if(w.mag<=0){toast('Sin munición. Presioná R para recargar.');return;}
+ if(driving||weaponCooldown>0||weaponReloadTimer>0)return;const w=weaponDefs[equippedWeapon];if(w.mag<=0){toast('Sin munición. Presioná R para recargar.');return;}
  w.mag--;weaponCooldown=w.cooldown;updateWeaponHUD();if(muzzleFlash){muzzleFlash.visible=true;muzzleFlashTimer=.055;}if(weaponRoot)weaponRoot.userData.recoil=Math.min(1,(weaponRoot.userData.recoil||0)+.72);
  const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(0,0),camera);ray.far=w.range;
  const people=policeOfficer?[...npcActors,policeOfficer]:npcActors;const hits=ray.intersectObjects(people,true);const hit=hits[0]||null;
@@ -1674,7 +1674,7 @@ function talkToNPC(){
 }
 // Player / input / movement
 const SPAWN=new THREE.Vector3(12,0,0);
-const player={pos:SPAWN.clone(),yaw:-Math.PI/2,pitch:0,vel:new THREE.Vector3(),grounded:true,aiming:false,crouching:false};
+const player={pos:SPAWN.clone(),yaw:-Math.PI/2,pitch:0,vel:new THREE.Vector3(),grounded:true,aiming:false,crouching:false,stamina:100};
 playerAvatar.position.copy(player.pos);
 const playerBody=physicsWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.pos.x,.92,player.pos.z));
 const playerCollider=physicsWorld.createCollider(RAPIER.ColliderDesc.capsule(.6,.3).setFriction(.0).setRestitution(0),playerBody);
@@ -1868,7 +1868,7 @@ function update(dt){
   if(f.kind==='city-pigeon')actor.rotation.y+=Math.sin(t*1.3+f.phase)*.0008;
  }
  hudRefresh+=dt;if(hudRefresh>.2){hudRefresh=0;updatePlayerHUD();}
- weaponCooldown=Math.max(0,weaponCooldown-dt);if(muzzleFlashTimer>0){muzzleFlashTimer-=dt;if(muzzleFlashTimer<=0&&muzzleFlash)muzzleFlash.visible=false;}
+ weaponCooldown=Math.max(0,weaponCooldown-dt);if(weaponReloadTimer>0){weaponReloadTimer=Math.max(0,weaponReloadTimer-dt);if(weaponReloadTimer===0&&weaponReloadName){const rw=weaponDefs[weaponReloadName],amount=Math.min(rw.capacity-rw.mag,rw.reserve);rw.mag+=amount;rw.reserve-=amount;weaponReloadName=null;updateWeaponHUD();toast('Cargador listo.');}}if(muzzleFlashTimer>0){muzzleFlashTimer-=dt;if(muzzleFlashTimer<=0&&muzzleFlash)muzzleFlash.visible=false;}
  for(let i=bulletTracers.length-1;i>=0;i--){const tracer=bulletTracers[i];tracer.time-=dt;tracer.line.material.opacity=Math.max(0,tracer.time/.075);if(tracer.time<=0){scene.remove(tracer.line);tracer.line.geometry.dispose();tracer.line.material.dispose();bulletTracers.splice(i,1);}}
  if(driving){updateVehicle(dt);updateNPCs(dt);updatePolice(dt);drawMinimap(dt);return;}
  const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
@@ -1876,9 +1876,12 @@ function update(dt){
  const move=new THREE.Vector3();
  if(keys.KeyW)move.add(f);if(keys.KeyS)move.sub(f);if(keys.KeyD)move.add(r);if(keys.KeyA)move.sub(r);
  if(move.lengthSq())move.normalize();
- const fast=keys.ShiftLeft||keys.ShiftRight;
- const desiredVelocity=move.clone().multiplyScalar(player.crouching?0:fast?5.15:2.05);
- const velocityResponse=move.lengthSq()?(fast?8.5:9.2):6.4;
+ const wantsSprint=(keys.ShiftLeft||keys.ShiftRight)&&!player.crouching&&!player.aiming&&move.lengthSq()>0;
+ if(wantsSprint&&player.stamina>0)player.stamina=Math.max(0,player.stamina-dt*19);else player.stamina=Math.min(100,player.stamina+dt*(player.crouching?12:8));
+ const fast=wantsSprint&&player.stamina>0;
+ const moveSpeed=player.crouching?1.05:player.aiming?1.35:fast?5.15:2.05;
+ const desiredVelocity=move.clone().multiplyScalar(moveSpeed);
+ const velocityResponse=move.lengthSq()?(fast?8.5:player.crouching?7:9.2):6.4;
  playerMoveVelocity.lerp(desiredVelocity,1-Math.exp(-velocityResponse*dt));
  playerMoveAcceleration.copy(playerMoveVelocity).sub(previousMoveVelocity).multiplyScalar(1/Math.max(dt,.001));
  previousMoveVelocity.copy(playerMoveVelocity);
@@ -1915,7 +1918,7 @@ function update(dt){
  playerAvatar.position.copy(player.pos);
  const actualSpeed=playerMoveVelocity.length(),running=actualSpeed>.12;
  const locomotion=actualSpeed>3.0?'run':running?'walk':'idle';
- const playerAction=player.crouching?'crouch_idle':actualSpeed>3.0?'run_fast':actualSpeed>1.35?'walk_fast':running?'walk':'idle_breathe';
+ const playerAction=player.crouching?(running?'walk_slow':'crouch_idle'):actualSpeed>3.0?'run_fast':actualSpeed>1.35?'walk_fast':running?'walk':'idle_breathe';
  const locomotionRate=running?THREE.MathUtils.clamp(actualSpeed/(playerAction==='run_fast'?5.15:playerAction==='walk_fast'?2.05:1.15),.78,1.28):1;
  if(running)locomotionPhase+=dt*locomotionRate*(locomotion==='run'?10.5:8.2);
  else locomotionPhase+=dt*1.4;
@@ -1951,9 +1954,10 @@ function update(dt){
  }
  player.punchTimer=Math.max(0,player.punchTimer-dt);
  // Over-the-shoulder camera, as in the reference picture.
- const target=player.pos.clone().add(new THREE.Vector3(r.x*.55,player.crouching?1.08:player.aiming?1.58:1.5,r.z*.55));
+ const target=player.pos.clone().add(new THREE.Vector3(r.x*(player.aiming?.82:.55),player.crouching?1.08:player.aiming?1.52:1.5,r.z*(player.aiming?.82:.55)));
  const pitch=player.pitch;
- followCamera(target,target.clone().add(new THREE.Vector3(Math.sin(player.yaw)*3.5*Math.cos(pitch*.7),.9-pitch*2.2,Math.cos(player.yaw)*3.5*Math.cos(pitch*.7))),dt);
+ const cameraDistance=player.aiming?2.55:3.5;
+ followCamera(target,target.clone().add(new THREE.Vector3(Math.sin(player.yaw)*cameraDistance*Math.cos(pitch*.7),.9-pitch*2.2,Math.cos(player.yaw)*cameraDistance*Math.cos(pitch*.7))),dt);
  updateNPCs(dt);updatePolice(dt);
  drawMinimap(dt);
  marker.rotation.y+=dt*.7;ring.material.emissiveIntensity=1+Math.sin(clock.elapsedTime*3)*.5;
