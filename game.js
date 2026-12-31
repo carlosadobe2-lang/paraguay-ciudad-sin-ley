@@ -314,26 +314,74 @@ for(const b of blocks){
 }
 
 // Merge facade meshes by material; keep one invisible box per building for camera and climbing.
+const BUILDING_SECTOR_SIZE=44;
+const buildingSectors=new Map();
+let buildingStreamClock=0;
 function optimizeBuildingMeshes(){
  world.updateMatrixWorld(true);
  const batches=new Map();
- for(const building of buildingGroups)for(const child of building.children){
-  if(!child.isMesh)continue;
-  const key=child.material.uuid+'_'+(child.castShadow?1:0)+'_'+(child.receiveShadow?1:0);
-  if(!batches.has(key))batches.set(key,{material:child.material,cast:child.castShadow,receive:child.receiveShadow,geometries:[]});
-  batches.get(key).geometries.push(child.geometry.clone().applyMatrix4(child.matrixWorld));
- }
- for(const batch of batches.values()){
-  const mesh=new THREE.Mesh(mergeGeometries(batch.geometries,false),batch.material);
-  mesh.castShadow=batch.cast;mesh.receiveShadow=batch.receive;world.add(mesh);
-  batch.geometries.forEach(g=>g.dispose());
+ for(const building of buildingGroups){
+  const sx=Math.floor(building.position.x/BUILDING_SECTOR_SIZE);
+  const sz=Math.floor(building.position.z/BUILDING_SECTOR_SIZE);
+  const sectorKey=sx+','+sz;
+  if(!batches.has(sectorKey))batches.set(sectorKey,{sx,sz,materials:new Map()});
+  const sector=batches.get(sectorKey);
+  for(const child of building.children){
+   if(!child.isMesh)continue;
+   const key=child.material.uuid+'_'+(child.castShadow?1:0)+'_'+(child.receiveShadow?1:0);
+   if(!sector.materials.has(key))sector.materials.set(key,{material:child.material,cast:child.castShadow,receive:child.receiveShadow,geometries:[]});
+   sector.materials.get(key).geometries.push(child.geometry.clone().applyMatrix4(child.matrixWorld));
+  }
  }
  const proxyMaterial=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:THREE.DoubleSide});
+ for(const [key,sector] of batches){
+  const group=new THREE.Group();
+  group.name='building-sector-'+key;
+  const meshes=[];
+  for(const batch of sector.materials.values()){
+   const geometry=mergeGeometries(batch.geometries,false);
+   geometry.computeBoundingSphere();
+   const mesh=new THREE.Mesh(geometry,batch.material);
+   mesh.castShadow=batch.cast;mesh.receiveShadow=batch.receive;mesh.frustumCulled=true;
+   group.add(mesh);meshes.push(mesh);
+   batch.geometries.forEach(g=>g.dispose());
+  }
+  const center=new THREE.Vector3((sector.sx+.5)*BUILDING_SECTOR_SIZE,7,(sector.sz+.5)*BUILDING_SECTOR_SIZE);
+  group.userData.sectorCenter=center;
+  group.userData.sectorRadius=39;
+  world.add(group);
+  buildingSectors.set(key,{group,center,meshes,active:true});
+ }
  for(const building of buildingGroups){
   const {w,h,d}=building.userData.dimensions;
   building.clear();
   const proxy=new THREE.Mesh(boxGeo,proxyMaterial);proxy.position.y=h/2;proxy.scale.set(w,h,d);building.add(proxy);
   building.updateMatrixWorld(true);
+ }
+}
+function updateBuildingStreaming(dt){
+ buildingStreamClock+=dt;
+ if(buildingStreamClock<.16)return;
+ buildingStreamClock=0;
+ camera.updateMatrixWorld();
+ const viewProjection=new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+ const frustum=new THREE.Frustum().setFromProjectionMatrix(viewProjection);
+ const playerX=player.pos.x,playerZ=player.pos.z;
+ for(const sector of buildingSectors.values()){
+  const dx=sector.center.x-camera.position.x,dz=sector.center.z-camera.position.z;
+  const cameraDistanceSq=dx*dx+dz*dz;
+  const px=sector.center.x-playerX,pz=sector.center.z-playerZ;
+  const playerDistanceSq=px*px+pz*pz;
+  const sphere=new THREE.Sphere(sector.center,sector.group.userData.sectorRadius);
+  // Keep a small safety bubble around the player; render other sectors only when
+  // their bounds intersect the camera frustum and they are within the draw budget.
+  const active=playerDistanceSq<112*112||(cameraDistanceSq<225*225&&frustum.intersectsSphere(sphere));
+  if(active===sector.active)continue;
+  sector.active=active;
+  sector.group.visible=active;
+  // Release GPU vertex/index buffers for inactive sectors. CPU geometry is retained
+  // so Three.js can transparently re-upload it if the player returns to that sector.
+  if(!active)for(const mesh of sector.meshes)mesh.geometry.dispose();
  }
 }
 optimizeBuildingMeshes();
@@ -1382,7 +1430,10 @@ function updateNPCs(dt){
   const p=actor.position,u=actor.userData,t=u.target;
   const dxPlayer=player.pos.x-p.x,dzPlayer=player.pos.z-p.z;
   const playerDistanceSq=dxPlayer*dxPlayer+dzPlayer*dzPlayer;
-  const near=playerDistanceSq<6.76,visibleRange=playerDistanceSq<2304;
+  const near=playerDistanceSq<6.76,visibleRange=playerDistanceSq<900;
+  // Distant pedestrians keep their saved position/state but stop animation and physics work.
+  if(!visibleRange&&!u.panicTimer&&!u.hitTimer&&!u.dead){actor.visible=false;continue;}
+  actor.visible=true;
   let moving=false,desiredSpeed=0;
   if(u.dead){u.deadTimer=(u.deadTimer||0)+dt;actor.rotation.z=THREE.MathUtils.damp(actor.rotation.z,(u.deathTilt||1)*Math.PI*.48,5,dt);actor.position.y=THREE.MathUtils.damp(actor.position.y,.08,5,dt);if(u.deadTimer>12)actor.visible=false;u.physicsBody?.setNextKinematicTranslation({x:p.x,y:.08,z:p.z});continue;}
   if(u.hitTimer>0){u.hitTimer=Math.max(0,u.hitTimer-dt);actor.rotation.z=THREE.MathUtils.damp(actor.rotation.z,(u.knockback?.x||.2)*.08,8,dt);}else actor.rotation.z=THREE.MathUtils.damp(actor.rotation.z,0,5,dt);
@@ -1817,7 +1868,7 @@ function update(dt){
 // Read-only hooks used by the automated check (tools/smoke-test.cjs).
 window.__debug={player,playerAvatar,npcActors,trafficCars,parkedCars,buildingGroups,storeEntrances,THREE,skinnedBounds,moveVelocity:playerMoveVelocity,get playerCar(){return playerCar;},get driving(){return driving;},get activeStore(){return activeStore;},get weaponAmmo(){return weaponDefs[equippedWeapon].mag;},get weaponName(){return equippedWeapon;},interact,shoot,enterVehicle,exitVehicle,setPlayerPos(x,z){player.pos.set(x,0,z);playerBody.setTranslation({x,y:.93,z},true);playerAvatar.position.copy(player.pos);}};
 function animate(){
- requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);
+ requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);updateBuildingStreaming(dt);
  frames++;const now=performance.now();if(now-last>1000){
  const currentFps=Math.round(frames*1000/(now-last));$('fps').textContent=currentFps;
  const cap=Math.min(devicePixelRatio,isMobile?.85:1.1);
