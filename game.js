@@ -343,7 +343,7 @@ function optimizeBuildingMeshes(){
   group.userData.sectorRadius=39;
   group.visible=false;
   world.add(group);
-  buildingSectors.set(key,{group,center,batches:[...sector.materials.values()],meshes:[],active:false});
+  buildingSectors.set(key,{group,center,batches:[...sector.materials.values()],meshes:[],extraModels:[],active:false});
  }
  // Preserve lightweight invisible collision/climbing proxies; visual geometry is built per sector on demand.
  for(const building of buildingGroups){
@@ -364,10 +364,15 @@ function buildBuildingSector(sector){
   mesh.castShadow=batch.cast;mesh.receiveShadow=batch.receive;mesh.frustumCulled=true;
   sector.group.add(mesh);sector.meshes.push(mesh);
  }
+ for(const model of sector.extraModels){
+  sector.group.add(model);
+  model.traverse(o=>{if(o.isMesh)sector.meshes.push(o);});
+ }
 }
 function unloadBuildingSector(sector){
+ for(const model of sector.extraModels)sector.group.remove(model);
  for(const mesh of sector.meshes){
-  sector.group.remove(mesh);
+  mesh.parent?.remove(mesh);
   mesh.geometry.dispose();
  }
  sector.meshes.length=0;
@@ -481,7 +486,14 @@ const loadModel=slug=>new Promise(resolve=>modelLoader.load('./assets/models/'+s
   model.scale.setScalar(scale);
   model.position.set(-((box.min.x+box.max.x)/2)*scale,-box.min.y*scale,-((box.min.z+box.max.z)/2)*scale);
   model.traverse(o=>{if(o.isMesh){o.castShadow=highTier;o.receiveShadow=true;}});
-  building.add(model);
+  const sx=Math.floor(building.position.x/BUILDING_SECTOR_SIZE),sz=Math.floor(building.position.z/BUILDING_SECTOR_SIZE);
+  const sector=buildingSectors.get(sx+','+sz);
+  if(!sector){console.warn('No building streaming sector for CC0 model',building.position);return;}
+  sector.extraModels.push(model);
+  if(sector.active){
+   sector.group.add(model);
+   model.traverse(o=>{if(o.isMesh)sector.meshes.push(o);});
+  }
  });
  console.info('CC0_BUILDINGS_READY',candidates.length);
 })();
