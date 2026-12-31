@@ -755,15 +755,16 @@ function updateTraffic(dt){
   const distanceSq=dx*dx+dz*dz;
   car.root.visible=distanceSq<260*260;
   // Distant traffic keeps moving on its lane but collision checks and wheel animation run at 5 Hz.
+  let stepDt=stepDt;
   if(distanceSq>145*145){
-   car.lodClock=(car.lodClock||0)+dt;
+   car.lodClock=(car.lodClock||0)+stepDt;
    if(car.lodClock<.2){
-    const nx=car.root.position.x+car.direction*car.current*dt;
+    const nx=car.root.position.x+car.direction*car.current*stepDt;
     car.root.position.x=nx>210?-210:nx<-210?210:nx;
     car.body.setNextKinematicTranslation({x:car.root.position.x,y:car.height/2,z:car.z});
     continue;
    }
-   dt=car.lodClock;car.lodClock=0;
+   stepDt=car.lodClock;car.lodClock=0;
   }
   const x=car.root.position.x;let blocked=false;
   for(const o of obstacles){
@@ -771,13 +772,13 @@ function updateTraffic(dt){
    const gap=(o.x-x)*car.direction-o.half-car.len/2;
    if((o.x-x)*car.direction>0&&gap<3.5){blocked=true;break;}
   }
-  if(car.wait>0){car.wait-=dt;blocked=true;}
-  car.current=blocked?Math.max(0,car.current-22*dt):Math.min(car.speed,car.current+4*dt);
-  let nx=x+car.direction*car.current*dt;
+  if(car.wait>0){car.wait-=stepDt;blocked=true;}
+  car.current=blocked?Math.max(0,car.current-22*stepDt):Math.min(car.speed,car.current+4*stepDt);
+  let nx=x+car.direction*car.current*stepDt;
   if(nx>210)nx=-210;if(nx<-210)nx=210;
   car.root.position.x=nx;
   car.body.setNextKinematicTranslation({x:nx,y:car.height/2,z:car.z});
-  spinWheels(car,car.current,dt);
+  spinWheels(car,car.current,stepDt);
  }
 }
 
@@ -1470,14 +1471,16 @@ function updateNPCs(dt){
   if(!visibleRange&&!u.panicTimer&&!u.hitTimer&&!u.dead){actor.visible=false;}
   else actor.visible=true;
   if(!simulationRange&&!u.panicTimer&&!u.hitTimer&&!u.dead)continue;
+  let stepDt=stepDt;
   if(playerDistanceSq>900){
-   u.lodClock=(u.lodClock||0)+dt;
+   u.lodClock=(u.lodClock||0)+stepDt;
    if(u.lodClock<.2)continue;
-   dt=u.lodClock;u.lodClock=0;
+   stepDt=u.lodClock;u.lodClock=0;
   }
-  if(u.dead){u.deadTimer=(u.deadTimer||0)+dt;actor.rotation.z=THREE.MathUtils.damp(actor.rotation.z,(u.deathTilt||1)*Math.PI*.48,5,dt);actor.position.y=THREE.MathUtils.damp(actor.position.y,.08,5,dt);if(u.deadTimer>12)actor.visible=false;u.physicsBody?.setNextKinematicTranslation({x:p.x,y:.08,z:p.z});continue;}
-  if(u.hitTimer>0){u.hitTimer=Math.max(0,u.hitTimer-dt);actor.rotation.z=THREE.MathUtils.damp(actor.rotation.z,(u.knockback?.x||.2)*.08,8,dt);}else actor.rotation.z=THREE.MathUtils.damp(actor.rotation.z,0,5,dt);
-  if(u.panicTimer>0){u.panicTimer=Math.max(0,u.panicTimer-dt);let ax=p.x-player.pos.x,az=p.z-player.pos.z,len=Math.max(.001,Math.hypot(ax,az));ax/=len;az/=len;t.set(p.x+ax*20,0,p.z+az*20);u.yawTarget=Math.atan2(-ax,-az);desiredSpeed=3.8;}
+  let moving=false,desiredSpeed=0;
+  if(u.dead){u.deadTimer=(u.deadTimer||0)+stepDt;actor.rotation.z=THREE.MathUtils.damp(actor.rotation.z,(u.deathTilt||1)*Math.PI*.48,5,stepDt);actor.position.y=THREE.MathUtils.damp(actor.position.y,.08,5,stepDt);if(u.deadTimer>12)actor.visible=false;u.physicsBody?.setNextKinematicTranslation({x:p.x,y:.08,z:p.z});continue;}
+  if(u.hitTimer>0){u.hitTimer=Math.max(0,u.hitTimer-stepDt);actor.rotation.z=THREE.MathUtils.damp(actor.rotation.z,(u.knockback?.x||.2)*.08,8,stepDt);}else actor.rotation.z=THREE.MathUtils.damp(actor.rotation.z,0,5,stepDt);
+  if(u.panicTimer>0){u.panicTimer=Math.max(0,u.panicTimer-stepDt);let ax=p.x-player.pos.x,az=p.z-player.pos.z,len=Math.max(.001,Math.hypot(ax,az));ax/=len;az/=len;t.set(p.x+ax*20,0,p.z+az*20);u.yawTarget=Math.atan2(-ax,-az);desiredSpeed=3.8;}
   else if(near&&!driving){
    const dx=player.pos.x-p.x,dz=player.pos.z-p.z;
    u.yawTarget=Math.atan2(-dx,-dz);
@@ -1487,30 +1490,30 @@ function updateNPCs(dt){
    else{u.yawTarget=Math.atan2(-dx,-dz);desiredSpeed=u.speed*Math.min(1,dist/1.1);}
   }
   const oldYaw=actor.rotation.y;
-  actor.rotation.y=dampAngle(actor.rotation.y,u.yawTarget??actor.rotation.y,dt,5.5);
-  u.motionSpeed=THREE.MathUtils.damp(u.motionSpeed||0,desiredSpeed,4.2,dt);
+  actor.rotation.y=dampAngle(actor.rotation.y,u.yawTarget??actor.rotation.y,stepDt,5.5);
+  u.motionSpeed=THREE.MathUtils.damp(u.motionSpeed||0,desiredSpeed,4.2,stepDt);
   if(u.motionSpeed>.06&&(!near||u.panicTimer>0)){
    const dx=t.x-p.x,dz=t.z-p.z,dist=Math.max(.001,Math.hypot(dx,dz));
-   const step=Math.min(dist,u.motionSpeed*dt);p.x+=dx/dist*step;p.z+=dz/dist*step;moving=true;
+   const step=Math.min(dist,u.motionSpeed*stepDt);p.x+=dx/dist*step;p.z+=dz/dist*step;moving=true;
   }
   const turnDelta=Math.atan2(Math.sin(actor.rotation.y-oldYaw),Math.cos(actor.rotation.y-oldYaw));
   if(u.hitTimer<=0){
-   actor.rotation.z=THREE.MathUtils.damp(actor.rotation.z,THREE.MathUtils.clamp(-turnDelta*2.2,-.075,.075),5,dt);
-   actor.rotation.x=THREE.MathUtils.damp(actor.rotation.x,moving?-.035:0,4,dt);
+   actor.rotation.z=THREE.MathUtils.damp(actor.rotation.z,THREE.MathUtils.clamp(-turnDelta*2.2,-.075,.075),5,stepDt);
+   actor.rotation.x=THREE.MathUtils.damp(actor.rotation.x,moving?-.035:0,4,stepDt);
   }
   u.physicsBody?.setNextKinematicTranslation({x:p.x,y:SIDEWALK+.87,z:p.z});
   const label=actor.children.find(o=>o.isSprite);if(label)label.visible=near; // names only up close
   const gaitMode=u.panicTimer>0?'run':'walk';
   const gaitRate=moving?THREE.MathUtils.clamp(u.motionSpeed/(gaitMode==='run'?3.8:u.speed>1.1?1.55:1.05),.7,1.4):1;
   const npcAction=moving?(gaitMode==='run'?(u.speed<.95?'run_slow':'run_fast'):(u.walkVariant==='walk'?(u.speed>1.1?'walk_fast':'walk'):u.walkVariant)):(near?'talk':u.idleVariant||'idle');
-  const phase=u.walkPhase+=dt*(moving?gaitRate*(gaitMode==='run'?10.5:8.2):1.5);
+  const phase=u.walkPhase+=stepDt*(moving?gaitRate*(gaitMode==='run'?10.5:8.2):1.5);
   if(moving)actor.position.y=SIDEWALK+Math.abs(Math.sin(phase*2))*.022;
-  else actor.position.y=THREE.MathUtils.damp(actor.position.y,SIDEWALK,5,dt);
+  else actor.position.y=THREE.MathUtils.damp(actor.position.y,SIDEWALK,5,stepDt);
   if(u.human){
    if(visibleRange){
-    playAction(actor,npcAction,moving?gaitRate:1,dt);
+    playAction(actor,npcAction,moving?gaitRate:1,stepDt);
     // Advance rig animation at display refresh; no low-rate stepping.
-    u.mixer.update(dt);
+    u.mixer.update(stepDt);
     if(!u.active)proceduralHumanPose(actor,moving?gaitMode:(near?'talk':'idle'),phase);
     if(u.basket&&playerDistanceSq<400)holdBasket(actor);
    }
