@@ -27,3 +27,6 @@ jobs:
           grep -q "function unloadBuildingSector" game.js
           grep -q "extraModels" game.js
           grep -q "medium-distance NPCs update at 5 Hz" game.js
+          grep -q "function updateTreeStreaming" game.js
+          grep -q "updateTreeStreaming(dt)" game.js
+          ! grep -q "let stepDt=stepDt" game.js
