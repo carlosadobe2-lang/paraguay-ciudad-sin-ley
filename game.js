@@ -1720,7 +1720,7 @@ document.querySelectorAll('#touch-controls [data-code]').forEach(button=>{
  ['pointerup','pointercancel','lostpointercapture'].forEach(name=>button.addEventListener(name,release));
 });
 document.querySelectorAll('#touch-controls [data-action]').forEach(button=>{
- button.addEventListener('pointerdown',e=>{e.preventDefault();if(button.dataset.action==='interact')interact();else if(button.dataset.action==='shoot')shoot();else punch();});
+ button.addEventListener('pointerdown',e=>{e.preventDefault();const action=button.dataset.action;if(action==='interact')interact();else if(action==='shoot')shoot();else if(action==='aim'){player.aiming=!player.aiming;button.classList.toggle('pressed',player.aiming);}else if(action==='reload')reloadWeapon();else if(action==='crouch'){player.crouching=!player.crouching;button.classList.toggle('pressed',player.crouching);}else if(action==='next-weapon'){const order=['pistol','smg','shotgun','rifle'];equipWeapon(order[(order.indexOf(equippedWeapon)+1)%order.length]);}else punch();});
 });
 let touchLook=null;
 renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')touchLook={id:e.pointerId,x:e.clientX,y:e.clientY}});
