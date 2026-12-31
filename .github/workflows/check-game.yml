@@ -1,0 +1,26 @@
+name: Check game
+on:
+  pull_request:
+  push:
+    branches: ["main", "optimizacion-streaming-visual"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Validate browser JavaScript syntax
+        run: node --input-type=module --check < game.js
+      - name: Verify streaming and simulation culling hooks
+        run: |
+          grep -q "function updateBuildingStreaming" game.js
+          grep -q "updateBuildingStreaming(dt)" game.js
+          grep -q "building-sector-" game.js
+          grep -q "Distant pedestrians keep their saved position/state" game.js
