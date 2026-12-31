@@ -1227,9 +1227,11 @@ function attachHuman(actor,gltf,height){
  let yaw=Math.PI;
  if(foot&&toe){
   const d=toe.getWorldPosition(new THREE.Vector3()).sub(foot.getWorldPosition(new THREE.Vector3()));
-  yaw=Math.atan2(d.x,d.z)*-1+Math.PI;
+  // Calibrate each source rig's measured toe direction to the game's -Z forward axis.
+  // Preserve the exact angle instead of snapping to 90-degree steps.
+  yaw=Math.atan2(d.x,d.z)+Math.PI;
  }
- holder.rotation.y=Math.round(yaw/(Math.PI/2))*(Math.PI/2);
+ holder.rotation.y=yaw;
  box=skinnedBounds(holder);holder.position.y=-box.min.y;
  actor.add(holder);
  if(label){label.position.set(0,height+.3,0);actor.add(label);}
