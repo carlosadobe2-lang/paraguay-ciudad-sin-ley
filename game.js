@@ -1442,15 +1442,40 @@ function updatePlayerWeaponPose(dt){
   ?weaponWorld.clone().addScaledVector(right,-.19).addScaledVector(down,.04).addScaledVector(forward,.03)
   :weaponWorld.clone().addScaledVector(right,-.015).addScaledVector(down,.015).addScaledVector(forward,.36);
  const [ru,rf,rh]=playerArmChain('R'),[lu,lf,lh]=playerArmChain('L');
- const setArm=(upper,fore,hand,target,weight)=>{
+ // Analytic two-bone IK: preserve measured upper/lower-arm lengths and
+ // bias the elbow to a stable pole so the arm bends naturally instead of
+ // flipping when the weapon or camera crosses the body midline.
+ const solveArmIK=(upper,fore,hand,target,side,weight)=>{
   if(!upper||!fore||!hand)return;
+  upper.updateWorldMatrix(true,true);fore.updateWorldMatrix(true,true);hand.updateWorldMatrix(true,true);
+  const shoulder=upper.getWorldPosition(new THREE.Vector3());
+  const elbow=fore.getWorldPosition(new THREE.Vector3());
+  const wrist=hand.getWorldPosition(new THREE.Vector3());
+  const upperLen=Math.max(.08,shoulder.distanceTo(elbow));
+  const lowerLen=Math.max(.08,elbow.distanceTo(wrist));
+  const reach=target.clone().sub(shoulder);
+  const rawDistance=reach.length();
+  if(rawDistance<1e-5)return;
+  const maxReach=upperLen+lowerLen-.012,minReach=Math.abs(upperLen-lowerLen)+.012;
+  const distance=THREE.MathUtils.clamp(rawDistance,minReach,maxReach);
+  const axis=reach.normalize();
+  const clampedTarget=shoulder.clone().addScaledVector(axis,distance);
+  // Elbow pole points outward from the torso and slightly down; this remains
+  // consistent for both sides and avoids the characteristic straight/T arm.
+  const pole=new THREE.Vector3(side==='L'?-1:1,-.24,.12).applyQuaternion(holder.getWorldQuaternion(new THREE.Quaternion()));
+  pole.addScaledVector(axis,-pole.dot(axis));
+  if(pole.lengthSq()<1e-5)pole.set(side==='L'?-1:1,0,0);
+  pole.normalize();
+  const along=(upperLen*upperLen-lowerLen*lowerLen+distance*distance)/(2*distance);
+  const height=Math.sqrt(Math.max(0,upperLen*upperLen-along*along));
+  const elbowTarget=shoulder.clone().addScaledVector(axis,along).addScaledVector(pole,height);
+  aimBone(upper,fore,elbowTarget.sub(shoulder),weight);
   upper.updateWorldMatrix(true,true);fore.updateWorldMatrix(true,true);
-  const upperPos=upper.getWorldPosition(new THREE.Vector3()),forePos=fore.getWorldPosition(new THREE.Vector3());
-  aimBone(upper,fore,target.clone().sub(upperPos),weight);
-  aimBone(fore,hand,target.clone().sub(forePos),Math.min(1,weight+.04));
+  const newFore=fore.getWorldPosition(new THREE.Vector3());
+  aimBone(fore,hand,clampedTarget.sub(newFore),Math.min(1,weight+.08));
  };
- setArm(ru,rf,rh,rightGrip,player.aiming?.98:.84);
- setArm(lu,lf,lh,leftGrip,player.aiming?.96:.78);
+ solveArmIK(ru,rf,rh,rightGrip,'R',player.aiming?.99:.9);
+ solveArmIK(lu,lf,lh,leftGrip,'L',player.aiming?.98:.86);
 }
 function holdBasket(actor){
  if(!actor.userData.human)return;
