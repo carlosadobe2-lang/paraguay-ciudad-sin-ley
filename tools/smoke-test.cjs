@@ -73,6 +73,17 @@ const { chromium } = require('playwright');
       };
     });
     console.log('REPORT', JSON.stringify(report));
+    const renderStats = await desktop.evaluate(() => {
+      const d=window.__debug,info=d.renderer.info;
+      return {
+        drawCalls:info.render.calls,triangles:info.render.triangles,
+        geometries:info.memory.geometries,textures:info.memory.textures,
+        npcTotal:d.npcActors.length,npcVisible:d.npcActors.filter(a=>a.visible).length,
+        trafficTotal:d.trafficCars.length,trafficVisible:d.trafficCars.filter(c=>c.root.visible).length,
+        treeSectors:d.treeSectors.size,treeSectorsVisible:[...d.treeSectors.values()].filter(s=>s.group.visible).length
+      };
+    });
+    console.log('RENDER_STATS', JSON.stringify(renderStats));
     // Walk, then run, and check that the player actually moves.
     const before = await desktop.evaluate(() => window.__debug.player.pos.toArray());
     const walkPoseA = await desktop.evaluate(() => {
